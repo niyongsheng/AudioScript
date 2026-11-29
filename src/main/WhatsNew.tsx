@@ -159,6 +159,20 @@ const FEATURES_V072: readonly WhatsNewFeature[] = [
   },
 ]
 
+const FEATURES_V073: readonly WhatsNewFeature[] = [
+  {
+    icon: 'speaker',
+    titleKey: 'whatsNew.callDeviceTitle',
+    bodyKey: 'whatsNew.callDeviceBody',
+    available: onWindows,
+  },
+  {
+    icon: 'refresh',
+    titleKey: 'whatsNew.deviceFallbackTitle',
+    bodyKey: 'whatsNew.deviceFallbackBody',
+  },
+]
+
 const WHATS_NEW: Record<string, readonly WhatsNewFeature[]> = {
   '0.3.0': FEATURES_V030,
   '0.5.0': FEATURES_V050,
@@ -167,6 +181,7 @@ const WHATS_NEW: Record<string, readonly WhatsNewFeature[]> = {
   '0.7.0': FEATURES_V070,
   '0.7.1': FEATURES_V071,
   '0.7.2': FEATURES_V072,
+  '0.7.3': FEATURES_V073,
 }
 
 export function whatsNewFor(version: string, info: AppInfo): readonly WhatsNewFeature[] | undefined {

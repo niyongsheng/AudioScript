@@ -121,6 +121,12 @@ export const ko: Partial<Messages> = {
   'whatsNew.teamsAudioTitle': 'Windows 통화 오디오 수정',
   'whatsNew.teamsAudioBody':
     '시스템 오디오를 출력 엔드포인트에서 캡처하도록 변경해 Teams 같은 통화 앱의 소리가 누락되지 않습니다.',
+  'whatsNew.callDeviceTitle': 'Windows 통화 헤드셋도 캡처됩니다',
+  'whatsNew.callDeviceBody':
+    '통화 앱이 오디오를 "기본 통신 장치"(블루투스 통화 헤드셋에서 흔함)로 보낼 때도 시스템 오디오가 해당 엔드포인트를 함께 캡처하므로 Teams / Zoom 회의가 더 이상 무음이 되지 않습니다.',
+  'whatsNew.deviceFallbackTitle': '저장된 장치를 사용할 수 없으면 자동으로 전환',
+  'whatsNew.deviceFallbackBody':
+    '저장된 마이크나 출력 장치가 분리되면 시스템 기본 장치로 자동 전환하고 실제 사용 중인 장치를 안내합니다. 캡처가 실패하지 않습니다.',
   'whatsNew.legacyCpuTitle': '구형 CPU에서도 실행 가능',
   'whatsNew.legacyCpuBody': 'AVX2가 없는 Intel CPU는 MKL을 끄고 ruy로 전환해 0xc000001d로 충돌하지 않습니다.',
   'whatsNew.platformCleanupTitle': '지원하지 않는 기능 숨김',
@@ -288,6 +294,11 @@ export const ko: Partial<Messages> = {
   'translate.presetInterpretation': '라이브',
   'translate.presetDictation': '받아쓰기',
   'translate.footer': '세그먼트가 길수록 번역이 늦어집니다.',
+  'translate.advancedGroup': '고급',
+  'translate.mklTitle': 'Intel MKL 가속',
+  'translate.mklDescription':
+    '끄면 호환성이 더 좋은 범용 백엔드로 전환되어 번역이 약간 느려집니다. 앱을 다시 시작한 후 적용됩니다.',
+  'translate.mklUnsupported': '이 CPU에서는 지원되지 않아 범용 백엔드를 자동으로 사용합니다',
 
   'overlay.title': '오버레이',
   'overlay.loading': '설정 불러오는 중…',

@@ -120,6 +120,12 @@ export const zhTW: Partial<Messages> = {
   'whatsNew.crashReportsBody': '當機時會自動回報以便定位問題，不含音訊與轉寫文字；可在「一般 → 隱私」關閉。',
   'whatsNew.teamsAudioTitle': 'Windows 通話聲音修復',
   'whatsNew.teamsAudioBody': '系統聲音改為從輸出端點擷取，Teams 等通話軟體不再沒有聲音。',
+  'whatsNew.callDeviceTitle': 'Windows 通話耳機也能擷取了',
+  'whatsNew.callDeviceBody':
+    '通話軟體把聲音送到「預設通訊裝置」（藍牙通話耳機常見）時，系統聲音會同時擷取該端點，Teams / Zoom 會議不再沒有聲音。',
+  'whatsNew.deviceFallbackTitle': '儲存的裝置無法使用時會自動回退',
+  'whatsNew.deviceFallbackBody':
+    '先前儲存的麥克風或輸出裝置被拔除後，自動改用系統預設裝置並提示實際使用的裝置，不再擷取失敗。',
   'whatsNew.legacyCpuTitle': '舊款 CPU 不再啟動失敗',
   'whatsNew.legacyCpuBody': '沒有 AVX2 的 Intel 處理器會自動關閉 MKL、改用 ruy，不再以 0xc000001d 當機。',
   'whatsNew.platformCleanupTitle': '依平台隱藏不適用功能',
@@ -274,6 +280,10 @@ export const zhTW: Partial<Messages> = {
   'translate.presetInterpretation': '同步口譯',
   'translate.presetDictation': '聽寫',
   'translate.footer': '段落越長，譯文出現越晚。',
+  'translate.advancedGroup': '進階',
+  'translate.mklTitle': 'Intel MKL 加速',
+  'translate.mklDescription': '關閉後改用相容性更好的通用運算後端，翻譯稍慢；重新啟動應用程式後生效。',
+  'translate.mklUnsupported': '目前 CPU 不支援，已自動使用通用後端',
 
   'overlay.title': '懸浮窗',
   'overlay.loading': '讀取設定中…',

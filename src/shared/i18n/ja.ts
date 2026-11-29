@@ -127,6 +127,12 @@ export const ja: Partial<Messages> = {
   'whatsNew.teamsAudioTitle': 'Windows の通話音声を修正',
   'whatsNew.teamsAudioBody':
     'システム音声を出力エンドポイントから取得するようにし、Teams などの通話アプリで音声が欠けなくなりました。',
+  'whatsNew.callDeviceTitle': 'Windows の通話ヘッドセットにも対応',
+  'whatsNew.callDeviceBody':
+    '通話アプリが「既定の通信デバイス」（Bluetooth 通話ヘッドセットでよくある）に音声を送る場合も、システム音声がそのエンドポイントを併せて取得するため、Teams / Zoom の会議が無音にならなくなりました。',
+  'whatsNew.deviceFallbackTitle': '保存したデバイスが使えないときは自動で切り替え',
+  'whatsNew.deviceFallbackBody':
+    '保存済みのマイクや出力デバイスが見つからない場合、システム既定のデバイスに自動で切り替え、実際に使用中のデバイスを表示します。取得に失敗しません。',
   'whatsNew.legacyCpuTitle': '古い CPU でも起動可能',
   'whatsNew.legacyCpuBody':
     'AVX2 非対応の Intel CPU は MKL を無効化して ruy に切り替え、0xc000001d でクラッシュしなくなりました。',
@@ -294,6 +300,11 @@ export const ja: Partial<Messages> = {
   'translate.presetInterpretation': '同時通訳',
   'translate.presetDictation': 'ディクテーション',
   'translate.footer': '段落が長いほど訳文の表示が遅くなります。',
+  'translate.advancedGroup': '詳細設定',
+  'translate.mklTitle': 'Intel MKL アクセラレーション',
+  'translate.mklDescription':
+    'オフにすると互換性の高い汎用バックエンドに切り替わり、翻訳がやや遅くなります。アプリの再起動後に反映されます。',
+  'translate.mklUnsupported': 'この CPU ではサポートされていないため、汎用バックエンドを自動使用しています',
 
   'overlay.title': 'オーバーレイ',
   'overlay.loading': '設定を読み込み中…',

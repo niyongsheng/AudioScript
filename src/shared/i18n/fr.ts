@@ -127,6 +127,12 @@ export const fr: Partial<Messages> = {
   'whatsNew.teamsAudioTitle': 'Audio des appels Windows corrigé',
   'whatsNew.teamsAudioBody':
     'L’audio système est désormais capturé depuis la sortie audio : les appels Teams ne sont plus muets.',
+  'whatsNew.callDeviceTitle': 'Les casques d’appel Windows sont capturés',
+  'whatsNew.callDeviceBody':
+    'Lorsque les applis d’appel envoient l’audio vers le « périphérique de communication par défaut » (fréquent avec les casques Bluetooth), l’audio système capture aussi cette sortie : les réunions Teams / Zoom ne sont plus muettes.',
+  'whatsNew.deviceFallbackTitle': 'Repli automatique si un périphérique enregistré manque',
+  'whatsNew.deviceFallbackBody':
+    'Si un micro ou une sortie enregistré est débranché, l’appli revient au périphérique système par défaut et indique celui réellement utilisé au lieu d’échouer.',
   'whatsNew.legacyCpuTitle': 'Les anciens CPU démarrent à nouveau',
   'whatsNew.legacyCpuBody':
     'Les processeurs Intel sans AVX2 passent de MKL à ruy au lieu de planter au démarrage avec 0xc000001d.',
@@ -305,6 +311,11 @@ export const fr: Partial<Messages> = {
   'translate.presetInterpretation': 'Direct',
   'translate.presetDictation': 'Dictée',
   'translate.footer': 'Des segments plus longs retardent les traductions.',
+  'translate.advancedGroup': 'Avancé',
+  'translate.mklTitle': 'Accélération Intel MKL',
+  'translate.mklDescription':
+    'Désactivez pour utiliser un moteur général plus compatible : la traduction est un peu plus lente. Prend effet après redémarrage de l’appli.',
+  'translate.mklUnsupported': 'Non pris en charge par ce processeur ; le moteur compatible est utilisé automatiquement',
 
   'overlay.title': 'Superposition',
   'overlay.loading': 'Chargement de la configuration…',

@@ -126,6 +126,12 @@ export const ar: Partial<Messages> = {
     'تُرسل الأعطال تلقائيًا عبر Sentry من دون صوت أو نص منسوخ. يمكن إيقافها من عام → الخصوصية.',
   'whatsNew.teamsAudioTitle': 'إصلاح صوت المكالمات في Windows',
   'whatsNew.teamsAudioBody': 'يُلتقط صوت النظام الآن من مخرج الصوت، لذا لم تعد مكالمات Teams صامتة.',
+  'whatsNew.callDeviceTitle': 'تُلتقط سماعات المكالمات في Windows أيضًا',
+  'whatsNew.callDeviceBody':
+    'عندما توجّه تطبيقات المكالمات الصوت إلى «جهاز الاتصالات الافتراضي» (شائع مع سماعات البلوتوث)، يلتقط صوت النظام هذا المنفذ أيضًا، لذا لم تعد اجتماعات Teams / Zoom صامتة.',
+  'whatsNew.deviceFallbackTitle': 'الأجهزة المحفوظة غير المتوفرة تتبدّل تلقائيًا',
+  'whatsNew.deviceFallbackBody':
+    'إذا فُصل ميكروفون أو مخرج محفوظ، يعود التطبيق إلى جهاز النظام الافتراضي ويعرض الجهاز المستخدم فعليًا بدل أن يفشل التشغيل.',
   'whatsNew.legacyCpuTitle': 'معالجات CPU القديمة تعمل مجددًا',
   'whatsNew.legacyCpuBody':
     'تتحول معالجات Intel التي لا تدعم AVX2 من MKL إلى ruy بدلًا من التعطل عند بدء التشغيل بالخطأ 0xc000001d.',
@@ -283,6 +289,11 @@ export const ar: Partial<Messages> = {
   'translate.presetInterpretation': 'مباشر',
   'translate.presetDictation': 'إملاء',
   'translate.footer': 'المقاطع الأطول تؤخر الترجمات.',
+  'translate.advancedGroup': 'متقدم',
+  'translate.mklTitle': 'تسريع Intel MKL',
+  'translate.mklDescription':
+    'أوقفه لاستخدام محرك عام أكثر توافقًا؛ تصبح الترجمة أبطأ قليلًا. يُطبّق بعد إعادة تشغيل التطبيق.',
+  'translate.mklUnsupported': 'غير مدعوم على وحدة المعالجة هذه؛ يُستخدم المحرك المتوافق تلقائيًا',
 
   'overlay.title': 'التراكب',
   'overlay.loading': 'جارٍ تحميل الإعدادات…',

@@ -128,6 +128,12 @@ export const id: Partial<Messages> = {
   'whatsNew.teamsAudioTitle': 'Audio panggilan Windows diperbaiki',
   'whatsNew.teamsAudioBody':
     'Audio sistem kini diambil dari endpoint keluaran, jadi panggilan Teams tidak lagi tanpa suara.',
+  'whatsNew.callDeviceTitle': 'Headset panggilan Windows juga terekam',
+  'whatsNew.callDeviceBody':
+    'Saat aplikasi panggilan mengirim audio ke "perangkat komunikasi default" (umum pada headset Bluetooth), audio sistem kini juga merekam endpoint tersebut, jadi rapat Teams / Zoom tidak lagi tanpa suara.',
+  'whatsNew.deviceFallbackTitle': 'Perangkat tersimpan beralih otomatis',
+  'whatsNew.deviceFallbackBody':
+    'Jika mikrofon atau keluaran yang tersimpan dicabut, aplikasi beralih ke perangkat default sistem dan menampilkan perangkat yang benar-benar dipakai, bukan gagal memulai.',
   'whatsNew.legacyCpuTitle': 'CPU lama kembali bisa dijalankan',
   'whatsNew.legacyCpuBody':
     'CPU Intel tanpa AVX2 beralih dari MKL ke ruy alih-alih gagal saat mulai dengan 0xc000001d.',
@@ -295,6 +301,11 @@ export const id: Partial<Messages> = {
   'translate.presetInterpretation': 'Langsung',
   'translate.presetDictation': 'Dikte',
   'translate.footer': 'Segmen lebih panjang menunda terjemahan.',
+  'translate.advancedGroup': 'Lanjutan',
+  'translate.mklTitle': 'Akselerasi Intel MKL',
+  'translate.mklDescription':
+    'Matikan untuk memakai backend umum yang lebih kompatibel; terjemahan sedikit lebih lambat. Berlaku setelah aplikasi dimulai ulang.',
+  'translate.mklUnsupported': 'Tidak didukung CPU ini; backend kompatibel dipakai otomatis',
 
   'overlay.title': 'Overlay',
   'overlay.loading': 'Memuat konfigurasi…',

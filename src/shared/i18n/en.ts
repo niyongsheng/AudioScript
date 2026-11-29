@@ -128,6 +128,12 @@ export const en: Messages = {
   'whatsNew.teamsAudioTitle': 'Windows call audio fixed',
   'whatsNew.teamsAudioBody':
     'System audio now captures the output endpoint, so Teams and similar call apps no longer come through silent.',
+  'whatsNew.callDeviceTitle': 'Windows call headsets now captured',
+  'whatsNew.callDeviceBody':
+    'When call apps route audio to the default communications device (common with Bluetooth call headsets), system audio now captures that endpoint as well, so Teams and Zoom meetings are no longer silent.',
+  'whatsNew.deviceFallbackTitle': 'Saved devices fall back automatically',
+  'whatsNew.deviceFallbackBody':
+    'If a saved microphone or output device is unplugged, the app now falls back to the system default and shows which device is in use instead of failing to capture.',
   'whatsNew.legacyCpuTitle': 'Older CPUs no longer crash',
   'whatsNew.legacyCpuBody':
     'Intel CPUs without AVX2 now fall back from MKL to ruy instead of dying at startup with 0xc000001d.',

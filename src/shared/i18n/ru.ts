@@ -131,6 +131,12 @@ export const ru: Partial<Messages> = {
   'whatsNew.teamsAudioTitle': 'Исправлен звук звонков в Windows',
   'whatsNew.teamsAudioBody':
     'Системный звук теперь захватывается с выходного устройства, поэтому звонки Teams больше не приходят без звука.',
+  'whatsNew.callDeviceTitle': 'Гарнитуры для звонков в Windows тоже записываются',
+  'whatsNew.callDeviceBody':
+    'Когда приложения звонков направляют звук на «устройство связи по умолчанию» (часто это Bluetooth-гарнитура), системный звук теперь захватывает и этот выход, поэтому собрания Teams / Zoom больше не остаются без звука.',
+  'whatsNew.deviceFallbackTitle': 'Сохранённые устройства подменяются автоматически',
+  'whatsNew.deviceFallbackBody':
+    'Если сохранённый микрофон или выходное устройство отключено, приложение переключается на системное устройство по умолчанию и показывает фактически используемое вместо ошибки запуска.',
   'whatsNew.legacyCpuTitle': 'Старые CPU снова запускаются',
   'whatsNew.legacyCpuBody':
     'Процессоры Intel без AVX2 переключаются с MKL на ruy вместо падения при запуске с ошибкой 0xc000001d.',
@@ -298,6 +304,11 @@ export const ru: Partial<Messages> = {
   'translate.presetInterpretation': 'Синхронно',
   'translate.presetDictation': 'Диктовка',
   'translate.footer': 'Длинные сегменты задерживают перевод.',
+  'translate.advancedGroup': 'Дополнительно',
+  'translate.mklTitle': 'Ускорение Intel MKL',
+  'translate.mklDescription':
+    'Отключите, чтобы использовать более совместимый универсальный бэкенд; перевод будет немного медленнее. Применяется после перезапуска приложения.',
+  'translate.mklUnsupported': 'Этот CPU не поддерживает функцию; совместимый бэкенд используется автоматически',
 
   'overlay.title': 'Оверлей',
   'overlay.loading': 'Загрузка настроек…',

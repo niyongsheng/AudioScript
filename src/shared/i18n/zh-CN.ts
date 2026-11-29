@@ -117,6 +117,12 @@ export const zhCN = {
   'whatsNew.crashReportsBody': '崩溃会自动上报以便定位问题，不含音频与转写文本；可在「通用 → 隐私」关闭。',
   'whatsNew.teamsAudioTitle': 'Windows 通话声音修复',
   'whatsNew.teamsAudioBody': '系统声音改为从输出端点采集，Teams 等通话软件不再没有声音。',
+  'whatsNew.callDeviceTitle': 'Windows 通话耳机也能采集了',
+  'whatsNew.callDeviceBody':
+    '通话软件把声音送到「默认通讯设备」（蓝牙通话耳机常见）时，系统声音会同时采集该端点，Teams / Zoom 会议不再没有声音。',
+  'whatsNew.deviceFallbackTitle': '保存的设备不可用时会自动回退',
+  'whatsNew.deviceFallbackBody':
+    '之前保存的麦克风或输出设备被拔掉后，自动改用系统默认设备并提示实际使用的设备，不再采集失败。',
   'whatsNew.legacyCpuTitle': '老 CPU 不再启动失败',
   'whatsNew.legacyCpuBody': '没有 AVX2 的 Intel 处理器会自动关闭 MKL、改用 ruy，不再以 0xc000001d 崩溃。',
   'whatsNew.platformCleanupTitle': '按平台隐藏不适用功能',

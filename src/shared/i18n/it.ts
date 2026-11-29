@@ -131,6 +131,12 @@ export const it: Partial<Messages> = {
   'whatsNew.teamsAudioTitle': 'Audio delle chiamate Windows corretto',
   'whatsNew.teamsAudioBody':
     'L’audio di sistema ora viene catturato dall’uscita, quindi le chiamate Teams non arrivano più mute.',
+  'whatsNew.callDeviceTitle': 'Anche le cuffie da chiamata Windows vengono catturate',
+  'whatsNew.callDeviceBody':
+    'Quando le app di chiamata inviano l’audio al «dispositivo di comunicazione predefinito» (comune con le cuffie Bluetooth), l’audio di sistema cattura anche quell’uscita, quindi le riunioni Teams / Zoom non restano più mute.',
+  'whatsNew.deviceFallbackTitle': 'Ripiego automatico sui dispositivi salvati mancanti',
+  'whatsNew.deviceFallbackBody':
+    'Se un microfono o un’uscita salvati vengono scollegati, l’app passa al dispositivo predefinito di sistema e mostra quello realmente in uso invece di non avviarsi.',
   'whatsNew.legacyCpuTitle': 'Le CPU più vecchie tornano ad avviarsi',
   'whatsNew.legacyCpuBody':
     'Le CPU Intel senza AVX2 passano da MKL a ruy invece di bloccarsi all’avvio con 0xc000001d.',
@@ -301,6 +307,11 @@ export const it: Partial<Messages> = {
   'translate.presetInterpretation': 'Dal vivo',
   'translate.presetDictation': 'Dettatura',
   'translate.footer': 'Segmenti più lunghi ritardano le traduzioni.',
+  'translate.advancedGroup': 'Avanzate',
+  'translate.mklTitle': 'Accelerazione Intel MKL',
+  'translate.mklDescription':
+    'Disattiva per usare un backend generico più compatibile: la traduzione è un po’ più lenta. Ha effetto dopo il riavvio dell’app.',
+  'translate.mklUnsupported': 'Non supportato da questa CPU; viene usato automaticamente il backend compatibile',
 
   'overlay.title': 'Sovrapposizione',
   'overlay.loading': 'Caricamento configurazione…',
