@@ -385,6 +385,7 @@ dependencies = [
  "typeshare",
  "ureq 2.12.1",
  "uuid",
+ "windows 0.54.0",
  "windows-sys 0.59.0",
  "winreg",
  "zhconv",

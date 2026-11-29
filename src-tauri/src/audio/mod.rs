@@ -514,9 +514,54 @@ fn display_name(kind: AudioSourceKind, selection: &DeviceSelection) -> String {
     resolve_device_name(kind, selection.device.as_deref())
 }
 
-// Windows 系统声音走端点环回：进程回环（EXCLUDE）对 Teams 等通信音频返回静音。
+// Windows 系统声音走端点环回：进程回环对 Teams 等通信音频返回静音。
 fn system_capture_exclude_self() -> bool {
     !cfg!(target_os = "windows")
+}
+
+#[cfg(target_os = "windows")]
+fn windows_system_config(endpoint: &windows_endpoint::RenderEndpoint) -> StreamConfig {
+    StreamConfig {
+        kind: SourceKind::SystemLoopback,
+        device_id: Some(endpoint.native_id.clone()),
+        exclude_self: system_capture_exclude_self(),
+        output: OutputFormat {
+            sample_rate: TARGET_SAMPLE_RATE,
+            channels: 1,
+        },
+        ..Default::default()
+    }
+}
+
+/// 通话软件输出到 Windows 的「默认通讯设备」，它可能与默认输出端点不同。
+/// 选择系统默认（或当前默认输出设备）时，额外打开通讯端点一起混音。
+#[cfg(target_os = "windows")]
+fn windows_extra_default_system(
+    kind: AudioSourceKind,
+    selection: &DeviceSelection,
+) -> Option<(String, StreamConfig)> {
+    let selected = match kind {
+        AudioSourceKind::Loopback => selection.device.as_deref(),
+        AudioSourceKind::Mix => selection.mix_system.as_deref(),
+        _ => return None,
+    };
+    let endpoints = windows_endpoint::default_render_endpoints();
+    let console = endpoints.console?;
+    let communications = endpoints.communications?;
+    if console
+        .native_id
+        .eq_ignore_ascii_case(&communications.native_id)
+    {
+        return None;
+    }
+    let uses_default = selected.is_none_or(|id| {
+        id == console.name.as_str() || id.eq_ignore_ascii_case(&console.native_id)
+    });
+    if !uses_default {
+        return None;
+    }
+    let config = windows_system_config(&communications);
+    Some((communications.name.clone(), config))
 }
 
 fn reconnect_config(_config: &StreamConfig) -> Option<StreamConfig> {
@@ -599,8 +644,14 @@ where
     let (selection, fell_back_from) = sanitize_device_selection(kind, selection);
 
     #[cfg(target_os = "windows")]
+    let extra_system = windows_extra_default_system(kind, &selection);
+    #[cfg(not(target_os = "windows"))]
+    let extra_system: Option<(String, StreamConfig)> = None;
+
+    #[cfg(target_os = "windows")]
     if let Some(probe) = windows_mic::probe(kind, &selection) {
-        let handle = windows_mic::start(kind, &selection, probe, fell_back_from, sink)?;
+        let handle =
+            windows_mic::start(kind, &selection, probe, fell_back_from, extra_system, sink)?;
         tracing::info!(
             source = kind.as_str(),
             device = %handle.device_name(),
@@ -627,11 +678,30 @@ where
     let stream = open_started(&config)?;
     let native_rate = stream.native_format().0;
 
-    let device_name = display_name(kind, &selection);
+    let mut device_name = display_name(kind, &selection);
+    let mut streams = vec![stream];
+
+    if let Some((extra_name, extra_config)) = extra_system {
+        match open_started(&extra_config) {
+            Ok(extra_stream) => {
+                tracing::info!(device = %extra_name, "已同时采集 Windows 默认通讯设备");
+                device_name = format!("{device_name} + {extra_name}");
+                streams.push(extra_stream);
+            }
+            Err(e) => {
+                tracing::warn!(
+                    device = %extra_name,
+                    error = %e,
+                    "默认通讯设备打开失败，仅采集默认输出"
+                );
+            }
+        }
+    }
 
     tracing::info!(
         source = kind.as_str(),
         device = %device_name,
+        streams = streams.len(),
         native_rate,
         target_rate = TARGET_SAMPLE_RATE,
         "采集已启动"
@@ -639,8 +709,13 @@ where
 
     let stop = Arc::new(AtomicBool::new(false));
 
-    let reconnect = reconnect_config(&config);
-    let thread = spawn_worker(stream, Arc::clone(&stop), sink, None, reconnect)?;
+    let thread = if streams.len() > 1 {
+        spawn_mixer(streams, Arc::clone(&stop), sink)?
+    } else {
+        let stream = streams.pop().expect("单路采集");
+        let reconnect = reconnect_config(&config);
+        spawn_worker(stream, Arc::clone(&stop), sink, None, reconnect)?
+    };
 
     Ok(CaptureHandle {
         stop,

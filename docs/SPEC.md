@@ -400,6 +400,7 @@ TranscriptStore ← 状态机在此
    - **MUST NOT 因系统默认设备变化而自动切换设备**，只做视觉提示。
    - 保存的具体设备**已不存在**时 MAY 回退到系统默认设备，并 MUST 以 UI 提示实际使用的设备；回退后 MUST 清除保存的设备 id。设备枚举失败时 MUST NOT 回退，保留原选择让打开失败报出真实错误。
    - 「系统默认」不是具体设备：Windows 系统声音选择「系统默认」时 MUST 跟随默认输出端点切换并重开采集。
+   - Windows 通话软件（Teams / Zoom 等）把通话音频送到「默认通讯设备」，该端点可能与默认输出端点不同。系统声音选择默认输出端点时，MUST 同时采集默认通讯端点并在应用侧混音；两端点为同一设备时 MUST NOT 重复采集。默认通讯端点打开失败 MUST 降级为仅默认输出并记 WARN。
    - 「麦克风 + 系统声音」下 MUST 提供两个独立选择器，分别写入 `mixMicDeviceId` / `mixSystemDeviceId`，MUST NOT 复用单设备 `deviceId`——flexaudio 对 Mix 会忽略它；设备回退 MUST 按侧独立判定。
 2. **MUST 有音频心跳**：每 5 秒统计最近窗口的 RMS，`rms < 1e-4`（约 -80 dBFS）判为静音并记 **WARN**，日志文案 MUST 明确写出「电平接近零」。阈值刻意留低：宁可漏报，也不要把很安静的房间误报成故障。
 3. **静音状态变化时 MUST 广播**（`transcript://audio`）。只在状态变化时播报，每 5 秒弹一次会变成骚扰。
@@ -414,6 +415,7 @@ TranscriptStore ← 状态机在此
    - 软件选择 MUST 持久化稳定身份（macOS bundle id；其他平台可执行文件名），MUST NOT 持久化 PID。
    - 会话启动 MUST 用当前进程列表重新解析目标；目标不存在或系统不支持时 MUST 报错并提示重新选择，MUST NOT 静默回退到系统声音。
    - 软件声音 MUST NOT 提供输出设备选择：Windows / Linux 的进程回环不支持按设备限定。
+   - Windows 的进程回环不投递「通信」类音频（Teams / Zoom 通话等）；该平台上的通话软件 SHOULD 引导用户改用「系统声音」。
    - 「麦克风 + 系统声音」MUST NOT 提供按软件采集：flexaudio 的 Mix 不支持进程目标。
    - 平台门槛：macOS 14.4+、Windows build 20348+、Linux PipeWire；不满足时 MUST NOT 展示「软件声音」音源。
    - 预览与转写 MUST NOT 同时持有采集设备：转写前 MUST 先停预览，失败或结束后按页面状态恢复。

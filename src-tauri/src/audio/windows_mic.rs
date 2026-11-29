@@ -52,6 +52,7 @@ pub(super) fn start<S>(
     selection: &DeviceSelection,
     mic_name: String,
     fell_back_from: Vec<String>,
+    extra_system: Option<(String, StreamConfig)>,
     sink: S,
 ) -> Result<CaptureHandle, AudioError>
 where
@@ -66,9 +67,14 @@ where
     let system_name = (kind == AudioSourceKind::Mix).then(|| {
         super::resolve_device_name(AudioSourceKind::Loopback, selection.mix_system.as_deref())
     });
-    let device_name = match &system_name {
-        Some(system) => format!("{mic_name} + {system}"),
-        None => mic_name,
+    let extra_system = (kind == AudioSourceKind::Mix)
+        .then_some(extra_system)
+        .flatten();
+    let extra_system_name = extra_system.as_ref().map(|(name, _)| name.as_str());
+    let device_name = match (&system_name, extra_system_name) {
+        (Some(system), Some(extra)) => format!("{mic_name} + {system} + {extra}"),
+        (Some(system), None) => format!("{mic_name} + {system}"),
+        (None, _) => mic_name,
     };
     let system_device = selection.mix_system.clone();
 
@@ -81,6 +87,7 @@ where
                 run_mix(
                     mic_selector.take(),
                     system_device,
+                    extra_system,
                     stop_for_worker,
                     sink,
                     &ready_tx,
@@ -174,6 +181,7 @@ where
 fn run_mix<S>(
     mic_selector: Option<String>,
     system_device: Option<String>,
+    extra_system: Option<(String, StreamConfig)>,
     stop: Arc<AtomicBool>,
     mut sink: S,
     ready: &std::sync::mpsc::SyncSender<Result<u32, AudioError>>,
@@ -183,6 +191,7 @@ fn run_mix<S>(
     if let Err(e) = mix_pipeline(
         mic_selector.as_deref(),
         system_device.as_deref(),
+        extra_system,
         &stop,
         &mut sink,
         ready,
@@ -196,6 +205,7 @@ fn run_mix<S>(
 fn mix_pipeline<S>(
     mic_selector: Option<&str>,
     system_device: Option<&str>,
+    extra_system: Option<(String, StreamConfig)>,
     stop: &AtomicBool,
     sink: &mut S,
     ready: &std::sync::mpsc::SyncSender<Result<u32, AudioError>>,
@@ -219,11 +229,26 @@ where
     let system_rate = system.native_format().0;
     let mut follower = system_device.is_none().then(DefaultEndpointFollower::new);
 
+    let mut extra_system = match extra_system {
+        Some((name, config)) => match open_started(&config) {
+            Ok(stream) => {
+                tracing::info!(device = %name, "已同时采集 Windows 默认通讯设备");
+                Some(stream)
+            }
+            Err(e) => {
+                tracing::warn!(device = %name, error = %e, "默认通讯设备打开失败，仅采集默认输出");
+                None
+            }
+        },
+        None => None,
+    };
+
     let mut resampler = make_resampler(capture.native_rate)?;
     let _ = ready.send(Ok(system_rate));
 
     let mut mic_buf: VecDeque<f32> = VecDeque::with_capacity(CHUNK_SAMPLES * 4);
     let mut system_buf: VecDeque<f32> = VecDeque::with_capacity(CHUNK_SAMPLES * 4);
+    let mut extra_buf: VecDeque<f32> = VecDeque::with_capacity(CHUNK_SAMPLES * 4);
     let mut raw: Vec<f32> = Vec::with_capacity(CHUNK_SAMPLES);
     let mut last_overflow = Instant::now();
 
@@ -253,6 +278,23 @@ where
             return Err(AudioError::Start(format!("系统声音采集中断：{error}")));
         }
 
+        let mut extra_dead = false;
+        if let Some(extra) = extra_system.as_mut() {
+            while let Some(chunk) = extra.poll_chunk() {
+                extra_buf.extend(chunk.data);
+                had_samples = true;
+            }
+            if let Some(error) = extra.terminal_error() {
+                tracing::warn!(error = %error, "默认通讯设备采集中断，后续仅采集默认输出");
+                extra.stop();
+                extra_dead = true;
+            }
+        }
+        if extra_dead {
+            extra_system = None;
+        }
+        sum_into(&mut system_buf, &mut extra_buf);
+
         had_samples |= drain_samples(&mut capture, &mut raw, &mut resampler, &mut mic_buf)?;
         report_overflow(&capture.overflow, &mut last_overflow);
         if let Some(error) = take_error(&capture.errors) {
@@ -265,6 +307,7 @@ where
         }
         trim(&mut mic_buf);
         trim(&mut system_buf);
+        trim(&mut extra_buf);
         if !had_samples {
             std::thread::sleep(POLL_IDLE);
         }
@@ -273,6 +316,12 @@ where
     while let Some(chunk) = system.poll_chunk() {
         system_buf.extend(chunk.data);
     }
+    if let Some(extra) = extra_system.as_mut() {
+        while let Some(chunk) = extra.poll_chunk() {
+            extra_buf.extend(chunk.data);
+        }
+    }
+    sum_into(&mut system_buf, &mut extra_buf);
     if let Some(rs) = &mut resampler {
         if let Ok(tail) = rs.flush() {
             mic_buf.extend(tail);
@@ -285,7 +334,19 @@ where
     }
 
     system.stop();
+    if let Some(extra) = extra_system.as_mut() {
+        extra.stop();
+    }
     Ok(())
+}
+
+fn sum_into(primary: &mut VecDeque<f32>, extra: &mut VecDeque<f32>) {
+    for (index, sample) in extra.drain(..).enumerate() {
+        match primary.get_mut(index) {
+            Some(slot) => *slot = (*slot + sample).clamp(-1.0, 1.0),
+            None => primary.push_back(sample.clamp(-1.0, 1.0)),
+        }
+    }
 }
 
 struct MicCapture {
