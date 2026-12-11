@@ -15,7 +15,7 @@ pub const APP_KEY: &str = "A-US-2179981546";
 
 pub const SENTRY_DSN: &str = "https://1cf246b882cdd2d53f589b6aab5a3f78@o4512410989428736.ingest.us.sentry.io/4512411088977920";
 
-pub const ANALYTICS_TIER: AnalyticsTier = AnalyticsTier::Minimal;
+pub const ANALYTICS_TIER: AnalyticsTier = AnalyticsTier::UltraMinimal;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Detail {

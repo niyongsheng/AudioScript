@@ -559,7 +559,7 @@ Remote API 密钥 MUST 存入系统密钥链（Keychain / Credential Manager / S
 
 统计与错误上报默认开启，可在「通用 → 隐私 → 匿名使用统计」关闭；关闭后 Rust 与前端都 MUST NOT 再发送新事件或错误报告。
 
-- 档位是项目级配置（`telemetry::ANALYTICS_TIER`），MUST NOT 向用户暴露档位选择；当前默认「基础」。档位决定事件范围：
+- 档位是项目级配置（`telemetry::ANALYTICS_TIER`），MUST NOT 向用户暴露档位选择；当前默认「极简」。档位决定事件范围：
   - 极简：只发送 `app_started` / `app_exited`（启动/退出心跳），不发送其他事件。
   - 基础：增加 `session_started` / `session_stopped` / `session_start_failed` / `first_transcript`。
   - 标准：增加 `model_download`、`onboarding_completed`、`permission_result`、`update_checked` / `update_prompt` / `update_install`、`setting_changed`（前端对相同事件与属性每次运行只报一次）。
