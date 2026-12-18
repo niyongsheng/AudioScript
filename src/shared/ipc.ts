@@ -8,7 +8,12 @@ import type {
   AudioProcessInfo,
   AudioStatus,
   EndpointConfig,
+  GlossaryInput,
+  GlossaryTerm,
   InputDevice,
+  LanguageAlert,
+  LibraryItem,
+  LibrarySearchHit,
   MacSpeechStatus,
   MicRequestResult,
   ModelJobStatus,
@@ -19,9 +24,11 @@ import type {
   Preferences,
   PrefsPatch,
   SessionInfo,
+  SpeakerSummary,
   SystemAudioProbe,
   TaskStatus,
   TranscriptSegment,
+  VoicePrintSummary,
 } from './types'
 import {
   AudioSourceKind,
@@ -41,6 +48,9 @@ export type {
   AudioProcessInfo,
   AudioStatus,
   InputDevice,
+  LanguageAlert,
+  LibraryItem,
+  LibrarySearchHit,
   MacSpeechStatus,
   ModelJobStatus,
   ModelStatus,
@@ -49,7 +59,9 @@ export type {
   PermissionSnapshot,
   Preferences,
   PrefsPatch,
+  SpeakerSummary,
   SystemAudioProbe,
+  VoicePrintSummary,
 }
 export {
   AudioSourceKind,
@@ -76,6 +88,9 @@ export const EVENT = {
   audio: 'transcript://audio',
   level: 'transcript://level',
   languageMismatch: 'transcript://language-mismatch',
+  echoRisk: 'transcript://echo-risk',
+  saved: 'transcript://saved',
+  libraryUpdated: 'transcript://library-updated',
   deviceFallback: 'transcript://device-fallback',
   deviceLevel: 'transcript://device-level',
   modelsProgress: 'models://progress',
@@ -173,6 +188,7 @@ export function sessionStart(
   targetLang = 'zh',
   zhScript: ZhScript = ZhScript.Simplified,
   source: AudioSourceKind = AudioSourceKind.Loopback,
+  recordAudio = false,
 ): Promise<TaskStatus> {
   return call<TaskStatus>('session_start', {
     device: devices.appTargets?.length ? null : devices.device || null,
@@ -180,6 +196,7 @@ export function sessionStart(
     mixSystemDeviceId: devices.mixSystemDeviceId || null,
     appTargets: devices.appTargets ?? [],
     source,
+    recordAudio,
     config: { translate: { engine: translate, sourceLang, targetLang, zhScript } },
   })
 }
@@ -356,6 +373,10 @@ export function openUrl(url: string): Promise<null> {
   return call<null>('open_url', { url })
 }
 
+export function openFriendApp(id: string): Promise<null> {
+  return call<null>('open_friend_app', { id })
+}
+
 export function revealPath(path?: string): Promise<null> {
   return call<null>('reveal_path', path ? { path } : {})
 }
@@ -402,6 +423,86 @@ export function sessionStatus(): Promise<SessionInfo> {
 
 export function sessionClear(): Promise<void> {
   return call<void>('session_clear')
+}
+
+export function debugDirOpen(): Promise<null> {
+  return call<null>('debug_dir_open')
+}
+
+export function libraryList(): Promise<LibraryItem[]> {
+  return call<LibraryItem[]>('library_list')
+}
+
+export function libraryRead(id: string): Promise<{ content: string }> {
+  return call<{ content: string }>('library_read', { id })
+}
+
+export function librarySearch(query: string): Promise<LibrarySearchHit[]> {
+  return call<LibrarySearchHit[]>('library_search', { query })
+}
+
+export function librarySaveMarkdown(id: string, content: string): Promise<null> {
+  return call<null>('library_save_markdown', { id, content })
+}
+
+export function libraryUpdateTitle(id: string, title: string): Promise<null> {
+  return call<null>('library_update_title', { id, title })
+}
+
+export function libraryDelete(id: string): Promise<null> {
+  return call<null>('library_delete', { id })
+}
+
+export function librarySpeakers(id: string): Promise<SpeakerSummary[]> {
+  return call<SpeakerSummary[]>('library_speakers', { id })
+}
+
+export function libraryRenameSpeaker(id: string, label: string, name: string): Promise<SpeakerSummary[]> {
+  return call<SpeakerSummary[]>('library_rename_speaker', { id, label, name })
+}
+
+export function libraryPostprocess(id: string): Promise<null> {
+  return call<null>('library_postprocess', { id })
+}
+
+export function libraryImportAudio(path: string): Promise<{ id: string }> {
+  return call<{ id: string }>('library_import_audio', { path })
+}
+
+export function voiceprintsList(): Promise<VoicePrintSummary[]> {
+  return call<VoicePrintSummary[]>('voiceprints_list')
+}
+
+export function voiceprintsAdd(name: string, path: string): Promise<VoicePrintSummary[]> {
+  return call<VoicePrintSummary[]>('voiceprints_add', { name, path })
+}
+
+export function voiceprintsRename(id: string, name: string): Promise<VoicePrintSummary[]> {
+  return call<VoicePrintSummary[]>('voiceprints_rename', { id, name })
+}
+
+export function voiceprintsDelete(id: string): Promise<VoicePrintSummary[]> {
+  return call<VoicePrintSummary[]>('voiceprints_delete', { id })
+}
+
+export function voiceprintsDeleteAll(): Promise<VoicePrintSummary[]> {
+  return call<VoicePrintSummary[]>('voiceprints_delete_all')
+}
+
+export function glossaryList(): Promise<GlossaryTerm[]> {
+  return call<GlossaryTerm[]>('glossary_list')
+}
+
+export function glossaryUpsert(term: GlossaryInput): Promise<GlossaryTerm[]> {
+  return call<GlossaryTerm[]>('glossary_upsert', { term })
+}
+
+export function glossaryDelete(id: string): Promise<GlossaryTerm[]> {
+  return call<GlossaryTerm[]>('glossary_delete', { id })
+}
+
+export function glossaryDeleteAll(): Promise<GlossaryTerm[]> {
+  return call<GlossaryTerm[]>('glossary_delete_all')
 }
 
 export interface HotkeyFailure {

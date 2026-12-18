@@ -246,24 +246,27 @@ export function ModelsPage() {
       {[
         { title: t('models.asrGroup'), items: list.asr },
         { title: t('models.mtGroup'), items: list.mt },
-      ].map((group) => (
-        <SettingsGroup key={group.title} title={group.title}>
-          {group.items.map((m) => (
-            <ModelRow
-              key={m.id}
-              model={m}
-              job={job}
-              capturing={capturing}
-              busy={busyId === m.id}
-              confirmRemove={confirmRemove === m.id}
-              onDownload={() => void download(m.id)}
-              onCancel={() => job && void cancel(job.jobId)}
-              onRemove={() => void remove(m.id)}
-              onCancelRemove={() => setConfirmRemove(null)}
-            />
-          ))}
-        </SettingsGroup>
-      ))}
+        { title: t('models.diarizationGroup'), items: list.diarization },
+      ]
+        .filter((group) => group.items.length > 0)
+        .map((group) => (
+          <SettingsGroup key={group.title} title={group.title}>
+            {group.items.map((m) => (
+              <ModelRow
+                key={m.id}
+                model={m}
+                job={job}
+                capturing={capturing}
+                busy={busyId === m.id}
+                confirmRemove={confirmRemove === m.id}
+                onDownload={() => void download(m.id)}
+                onCancel={() => job && void cancel(job.jobId)}
+                onRemove={() => void remove(m.id)}
+                onCancelRemove={() => setConfirmRemove(null)}
+              />
+            ))}
+          </SettingsGroup>
+        ))}
 
       <SettingsGroup title={t('models.storageGroup')}>
         <SettingsRow
@@ -342,7 +345,7 @@ function ModelRow({
 
   return (
     <SettingsRow
-      icon={model.kind === ModelKind.Asr ? 'waveform' : 'translate'}
+      icon={model.kind === ModelKind.Asr ? 'waveform' : model.kind === ModelKind.Mt ? 'translate' : 'speaker'}
       title={
         <span className="flex flex-wrap items-center gap-1.5">
           {modelTitle(model, t)}

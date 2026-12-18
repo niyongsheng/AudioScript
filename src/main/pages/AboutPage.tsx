@@ -3,7 +3,16 @@ import { EasterEgg } from '@/main/EasterEgg'
 import { useStore } from '@/main/store'
 import { track } from '@/shared/analytics'
 import { useI18n } from '@/shared/i18n'
-import { formatCmdError, type ModelsList, modelsList, openContact, openRepo, openSponsor, openUrl } from '@/shared/ipc'
+import {
+  formatCmdError,
+  type ModelsList,
+  modelsList,
+  openContact,
+  openFriendApp,
+  openRepo,
+  openSponsor,
+  openUrl,
+} from '@/shared/ipc'
 import { DOWNLOAD_URL, SITE_URL } from '@/shared/links'
 import { modelTitle } from '@/shared/models'
 import { ModelKind, TaskStatus } from '@/shared/types'
@@ -15,6 +24,16 @@ import { SettingsGroup, SettingsRow } from '@/ui/Settings'
 
 const EGG_TAPS = 7
 const EGG_TAP_WINDOW = 1100
+
+const FRIEND_APPS: ReadonlyArray<{ id: string; name: string }> = [
+  { id: 'mythpen', name: 'Mythpen' },
+  { id: 'daydreamer', name: 'Daydreamer' },
+  { id: 'copycraft', name: 'CopyCraft' },
+  { id: 'pinshell', name: 'PinShell' },
+  { id: 'moler', name: 'Moler' },
+  { id: 'arcc', name: 'ARCC' },
+  { id: 'best-load', name: 'BestLoad' },
+]
 
 const VERSION_COLORS = ['#fc413d', '#ff6b2b', '#fec700', '#88de42', '#00a9bb', '#3186ff', '#9378ff'] as const
 
@@ -213,11 +232,32 @@ export function AboutPage() {
           title={t('about.sponsor')}
           description={t('about.sponsorDescription')}
           onClick={() => run(openSponsor)}
-          control={<img src={afdianBadge(t('about.afdian'))} alt={t('about.afdian')} className="h-7 w-auto" />}
+          control={
+            <img
+              src={afdianBadge(t('about.afdian'))}
+              alt={t('about.afdian')}
+              className="h-7 w-auto rounded-[var(--radius-ctl)]"
+            />
+          }
         />
       </SettingsGroup>
 
-      <SettingsGroup title={t('about.licensesGroup')}>
+      <SettingsGroup title={t('about.indieSoftware')}>
+        <div className="flex flex-wrap gap-2 p-4">
+          {FRIEND_APPS.map((app) => (
+            <button
+              key={app.id}
+              type="button"
+              onClick={() => run(() => openFriendApp(app.id))}
+              className="rounded-full border border-[var(--color-border-subtle)] bg-[var(--color-surface-0)] px-3 py-1.5 text-[var(--color-ink-1)] text-xs transition hover:border-[var(--color-accent)] hover:text-[var(--color-accent)]"
+            >
+              {app.name}
+            </button>
+          ))}
+        </div>
+      </SettingsGroup>
+
+      <SettingsGroup title={t('about.licensesGroup')} footer={licensesOpen ? t('about.licenseFooter') : undefined}>
         <SettingsRow
           icon="github"
           title={
@@ -229,9 +269,6 @@ export function AboutPage() {
           onClick={() => void openRepo()}
           control={<Icon name="chevron" size={16} className="mt-0.5 text-[var(--color-ink-2)] rtl:rotate-180" />}
         />
-      </SettingsGroup>
-
-      <SettingsGroup title={t('about.modelsLicenses')} footer={licensesOpen ? t('about.licenseFooter') : undefined}>
         <SettingsRow
           icon="shield"
           title={t('about.modelLicense')}

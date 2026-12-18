@@ -6,7 +6,7 @@ type Variant = 'primary' | 'secondary' | 'danger' | 'ghost' | 'cta'
 type Size = 'md' | 'sm'
 
 interface Props {
-  children: ReactNode
+  children?: ReactNode
   onClick?: () => void
   variant?: Variant
   size?: Size
@@ -14,6 +14,8 @@ interface Props {
   disabled?: boolean
   pending?: boolean
   spinning?: boolean
+  title?: string
+  ariaLabel?: string
   className?: string
 }
 
@@ -26,12 +28,16 @@ export function Button({
   disabled,
   pending,
   spinning,
+  title,
+  ariaLabel,
   className,
 }: Props) {
   return (
     <button
       type="button"
       onClick={onClick}
+      title={title}
+      aria-label={ariaLabel}
       disabled={disabled || pending}
       className={cn(
         'inline-flex items-center gap-1.5 rounded-[var(--radius-ctl)] font-medium transition',

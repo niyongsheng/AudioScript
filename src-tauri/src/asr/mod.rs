@@ -1,6 +1,7 @@
 pub mod mac_native;
 pub mod offline;
 pub mod segment;
+pub mod slice;
 pub mod streaming;
 
 use crate::config::AsrConfig;

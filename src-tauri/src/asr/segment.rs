@@ -43,6 +43,7 @@ impl SegmentBuilder {
                 SegmentState::Partial
             },
             revision: *revision,
+            speaker: None,
         }
     }
 

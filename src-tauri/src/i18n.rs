@@ -3568,6 +3568,151 @@ messages! {
         ar: "لغة هدف غير معروفة {0}"
     },
 
+    SessionLibraryDirMissing {
+        zh_cn: "无法确定转写库目录（缺少用户主目录或应用数据目录）",
+        en: "Could not determine the transcript library directory (missing home or app data directory)"
+    },
+
+    DebugDirMissing {
+        zh_cn: "无法确定应用数据目录",
+        en: "Could not determine the app data directory"
+    },
+
+    DebugDirCreateFailed {
+        zh_cn: "无法创建调试目录：{0}",
+        en: "Failed to create debug directory: {0}"
+    },
+
+    LibraryTranscriptMissing {
+        zh_cn: "转写记录不存在：{0}",
+        en: "Transcript not found: {0}"
+    },
+
+    LibraryEditInvalidId {
+        zh_cn: "编辑内容必须保留 frontmatter 中原有的 id：{0}",
+        en: "Edited Markdown must keep the frontmatter id: {0}"
+    },
+
+    LibraryOperationFailed {
+        zh_cn: "转写库操作失败：{0}",
+        en: "Transcript library operation failed: {0}"
+    },
+
+    LibraryUnknownSpeaker {
+        zh_cn: "找不到说话人：{0}",
+        en: "Speaker not found: {0}"
+    },
+
+    LibraryInvalidSpeakerName {
+        zh_cn: "说话人名称无效：{0}（不能为空，且不能包含 * [ ] 或换行）",
+        en: "Invalid speaker name: {0} (must not be empty or contain * [ ] or line breaks)"
+    },
+
+    LibraryInvalidTitle {
+        zh_cn: "标题不能为空",
+        en: "Title must not be empty"
+    },
+
+    VoicePrintNotFound {
+        zh_cn: "声纹不存在：{0}",
+        en: "Voiceprint not found: {0}"
+    },
+
+    VoicePrintInvalidName {
+        zh_cn: "声纹名称无效：不能为空、不能超过 80 个字符或包含换行",
+        en: "Invalid voiceprint name: must not be empty, exceed 80 characters, or contain line breaks"
+    },
+
+    VoicePrintDuplicateName {
+        zh_cn: "已存在同名声纹：{0}",
+        en: "A voiceprint with this name already exists: {0}"
+    },
+
+    VoicePrintOperationFailed {
+        zh_cn: "声纹操作失败：{0}",
+        en: "Voiceprint operation failed: {0}"
+    },
+
+    VoicePrintSampleTooShort {
+        zh_cn: "音频样本太短，请至少使用 3 秒清晰人声",
+        en: "Audio sample is too short; use at least 3 seconds of clear speech"
+    },
+
+    VoicePrintSampleUnusable {
+        zh_cn: "无法从音频样本中提取声纹，请换一段清晰人声",
+        en: "Could not extract a voiceprint from the sample; try a clearer recording"
+    },
+
+    GlossaryInvalid {
+        zh_cn: "术语内容无效：{0}",
+        en: "Invalid glossary term: {0}"
+    },
+
+    GlossaryDuplicate {
+        zh_cn: "该语言方向下已存在相同术语：{0}",
+        en: "A glossary term with this source already exists for this direction: {0}"
+    },
+
+    GlossaryNotFound {
+        zh_cn: "术语不存在：{0}",
+        en: "Glossary term not found: {0}"
+    },
+
+    GlossaryOperationFailed {
+        zh_cn: "术语字典操作失败：{0}",
+        en: "Glossary operation failed: {0}"
+    },
+
+    LibraryImportSourceMissing {
+        zh_cn: "录音文件不存在：{0}",
+        en: "Audio file not found: {0}"
+    },
+
+    LibraryImportDecodeFailed {
+        zh_cn: "无法读取录音文件：{0}",
+        en: "Failed to read the audio file: {0}"
+    },
+
+    LibraryImportEmpty {
+        zh_cn: "录音文件没有可解码的音频：{0}",
+        en: "The audio file contains no decodable audio: {0}"
+    },
+
+    LibraryPostprocessAudioMissing {
+        zh_cn: "录音文件不存在，无法进行人声分离",
+        en: "The recording is missing; voice separation is unavailable"
+    },
+
+    LibraryPostprocessModelsMissing {
+        zh_cn: "请先在「模型」页下载所需模型（{0}）",
+        en: "Download the required models on the Models page first ({0})"
+    },
+
+    ModelDiarizationSegmentationTitle {
+        zh_cn: "Pyannote 分段",
+        en: "Pyannote segmentation"
+    },
+
+    ModelDiarizationEmbeddingTitle {
+        zh_cn: "3D-Speaker 声纹",
+        en: "3D-Speaker embedding"
+    },
+
+    PathDiarizationLabel {
+        zh_cn: "说话人模型「{0}」",
+        en: "speaker model \"{0}\""
+    },
+
+    PathOptionalRemedyDiarization {
+        zh_cn: "→ 打开「模型」页下载说话人模型。\n（若设置了 {0}，它也会被优先查找。）",
+        en: "→ Download the speaker models on the Models page.\n({0} is also searched first when set.)"
+    },
+
+    PathCatalogDiarization {
+        zh_cn: "模型 {0} 缺少说话人文件声明",
+        en: "model {0} is missing its diarization file declaration"
+    },
+
 }
 
 #[cfg(test)]

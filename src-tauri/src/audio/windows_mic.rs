@@ -113,7 +113,9 @@ where
         }
         Err(_) => {
             let _ = thread.join();
-            Err(AudioError::Start("麦克风采集线程提前退出".into()))
+            Err(AudioError::Start(
+                "microphone capture thread exited early".into(),
+            ))
         }
     }
 }
@@ -127,10 +129,10 @@ fn run_mic<S>(
     S: FnMut(&[f32]) + Send,
 {
     if let Err(e) = mic_pipeline(mic_selector.as_deref(), &stop, &mut sink, ready) {
-        tracing::error!("麦克风采集终止：{e}");
+        tracing::error!("microphone capture terminated: {e}");
         let _ = ready.send(Err(e));
     }
-    tracing::info!("采集工作线程退出");
+    tracing::info!("capture worker thread exited");
 }
 
 fn mic_pipeline<S>(
@@ -154,7 +156,9 @@ where
         let had_samples = drain_samples(&mut capture, &mut raw, &mut resampler, &mut pending)?;
         report_overflow(&capture.overflow, &mut last_overflow);
         if let Some(error) = take_error(&capture.errors) {
-            return Err(AudioError::Start(format!("麦克风采集中断：{error}")));
+            return Err(AudioError::Start(format!(
+                "microphone capture interrupted: {error}"
+            )));
         }
         while pending.len() >= CHUNK_SAMPLES {
             let chunk: Vec<f32> = pending.drain(..CHUNK_SAMPLES).collect();
@@ -196,10 +200,10 @@ fn run_mix<S>(
         &mut sink,
         ready,
     ) {
-        tracing::error!("混音采集终止：{e}");
+        tracing::error!("mix capture terminated: {e}");
         let _ = ready.send(Err(e));
     }
-    tracing::info!("采集工作线程退出");
+    tracing::info!("capture worker thread exited");
 }
 
 fn mix_pipeline<S>(
@@ -232,11 +236,11 @@ where
     let mut extra_system = match extra_system {
         Some((name, config)) => match open_started(&config) {
             Ok(stream) => {
-                tracing::info!(device = %name, "已同时采集 Windows 默认通讯设备");
+                tracing::info!(device = %name, "also capturing the Windows default communications device");
                 Some(stream)
             }
             Err(e) => {
-                tracing::warn!(device = %name, error = %e, "默认通讯设备打开失败，仅采集默认输出");
+                tracing::warn!(device = %name, error = %e, "failed to open default communications device; capturing default output only");
                 None
             }
         },
@@ -257,13 +261,13 @@ where
             if let Some(device) = follower.changed() {
                 match open_started(&system_config) {
                     Ok(new_stream) => {
-                        tracing::info!(device = %device, "默认输出设备已切换，重新打开系统声音采集");
+                        tracing::info!(device = %device, "default output device changed; reopening system audio capture");
                         system.stop();
                         system = new_stream;
                         follower.accept();
                     }
                     Err(e) => {
-                        tracing::warn!(device = %device, error = %e, "默认输出设备切换后重开失败");
+                        tracing::warn!(device = %device, error = %e, "failed to reopen capture after default output device change");
                     }
                 }
             }
@@ -275,7 +279,9 @@ where
             had_samples = true;
         }
         if let Some(error) = system.terminal_error() {
-            return Err(AudioError::Start(format!("系统声音采集中断：{error}")));
+            return Err(AudioError::Start(format!(
+                "system audio capture interrupted: {error}"
+            )));
         }
 
         let mut extra_dead = false;
@@ -285,7 +291,7 @@ where
                 had_samples = true;
             }
             if let Some(error) = extra.terminal_error() {
-                tracing::warn!(error = %error, "默认通讯设备采集中断，后续仅采集默认输出");
+                tracing::warn!(error = %error, "default communications device capture interrupted; continuing with default output only");
                 extra.stop();
                 extra_dead = true;
             }
@@ -298,7 +304,9 @@ where
         had_samples |= drain_samples(&mut capture, &mut raw, &mut resampler, &mut mic_buf)?;
         report_overflow(&capture.overflow, &mut last_overflow);
         if let Some(error) = take_error(&capture.errors) {
-            return Err(AudioError::Start(format!("麦克风采集中断：{error}")));
+            return Err(AudioError::Start(format!(
+                "microphone capture interrupted: {error}"
+            )));
         }
 
         while system_buf.len() >= CHUNK_SAMPLES || mic_buf.len() >= CHUNK_SAMPLES {
@@ -368,7 +376,7 @@ fn open_mic(selector: Option<&str>) -> Result<MicCapture, AudioError> {
     })?;
     let supported = device
         .default_input_config()
-        .map_err(|e| AudioError::Open(format!("读取麦克风格式失败：{e}")))?;
+        .map_err(|e| AudioError::Open(format!("failed to read microphone format: {e}")))?;
     let native_rate = supported.sample_rate().0;
 
     let (producer, consumer) = RingBuffer::<f32>::new(native_rate as usize * RING_SECONDS);
@@ -383,7 +391,7 @@ fn open_mic(selector: Option<&str>) -> Result<MicCapture, AudioError> {
     )?;
     stream
         .play()
-        .map_err(|e| AudioError::Start(format!("启动麦克风采集失败：{e}")))?;
+        .map_err(|e| AudioError::Start(format!("failed to start microphone capture: {e}")))?;
 
     let device_name = device.name().unwrap_or_default();
     tracing::info!(
@@ -391,7 +399,7 @@ fn open_mic(selector: Option<&str>) -> Result<MicCapture, AudioError> {
         native_rate,
         native_channels = supported.channels(),
         target_rate = TARGET_SAMPLE_RATE,
-        "多声道麦克风回退已启用"
+        "multichannel microphone fallback enabled"
     );
 
     Ok(MicCapture {
@@ -463,19 +471,19 @@ fn build_stream(
         ),
         other => {
             return Err(AudioError::Start(format!(
-                "不支持的麦克风采样格式：{other:?}"
+                "unsupported microphone sample format: {other:?}"
             )))
         }
     };
 
-    stream.map_err(|e| AudioError::Open(format!("打开麦克风采集失败：{e}")))
+    stream.map_err(|e| AudioError::Open(format!("failed to open microphone capture: {e}")))
 }
 
 fn error_callback(
     errors: Arc<Mutex<Option<String>>>,
 ) -> impl FnMut(cpal::StreamError) + Send + 'static {
     move |err| {
-        tracing::warn!("麦克风采集错误：{err}");
+        tracing::warn!("microphone capture error: {err}");
         if let Ok(mut slot) = errors.try_lock() {
             if slot.is_none() {
                 *slot = Some(err.to_string());
@@ -531,7 +539,7 @@ fn drain_samples(
             Some(rs) => {
                 let samples = rs
                     .push(raw)
-                    .map_err(|e| AudioError::Start(format!("麦克风重采样失败：{e}")))?;
+                    .map_err(|e| AudioError::Start(format!("microphone resampling failed: {e}")))?;
                 out.extend(samples);
             }
             None => out.extend(raw.iter().copied()),
@@ -548,7 +556,10 @@ fn report_overflow(overflow: &AtomicU64, last: &mut Instant) {
         return;
     }
     *last = Instant::now();
-    tracing::warn!(dropped, "麦克风采集积压，已丢弃采样点");
+    tracing::warn!(
+        dropped,
+        "microphone capture backlog overflowed; samples dropped"
+    );
 }
 
 fn find_device(host: &cpal::Host, wanted: Option<&str>) -> Option<cpal::Device> {
@@ -571,7 +582,7 @@ fn make_resampler(native_rate: u32) -> Result<Option<MonoResampler>, AudioError>
     }
     MonoResampler::new(native_rate)
         .map(Some)
-        .map_err(|e| AudioError::Start(format!("麦克风重采样器初始化失败：{e}")))
+        .map_err(|e| AudioError::Start(format!("failed to initialize microphone resampler: {e}")))
 }
 
 fn take_error(errors: &Arc<Mutex<Option<String>>>) -> Option<String> {

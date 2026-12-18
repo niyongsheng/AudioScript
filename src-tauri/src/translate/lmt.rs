@@ -169,7 +169,7 @@ impl Translator for LmtTranslator {
         };
         let tok = LmtTokenizer::load(&dir)?;
         let engine = ct2rs::Generator::with_tokenizer(&dir, tok, &config)
-            .map_err(|e| TranslateError::ModelLoad(format!("{}：{e}", dir.display())))?;
+            .map_err(|e| TranslateError::ModelLoad(format!("{}: {e}", dir.display())))?;
 
         self.engine = Some(engine);
         self.source_name = source_name;
@@ -177,7 +177,7 @@ impl Translator for LmtTranslator {
         self.zh_script = cfg.zh_script;
 
         if let Err(e) = self.translate(warm_text(&cfg.source_lang)) {
-            tracing::warn!("LMT 预热返回异常（忽略）：{e}");
+            tracing::warn!("LMT warmup returned an error (ignored): {e}");
         }
 
         Ok(())

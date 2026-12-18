@@ -17,7 +17,7 @@ pub fn restore(app: &AppHandle, saved: Option<WindowGeometry>) {
     let Some(g) = saved else { return };
 
     if Frame::get(app).is_err() {
-        tracing::warn!("悬浮窗不存在，跳过几何恢复");
+        tracing::warn!("overlay window not found; skipping geometry restore");
         return;
     }
 
@@ -26,7 +26,7 @@ pub fn restore(app: &AppHandle, saved: Option<WindowGeometry>) {
         tracing::warn!(
             saved_x = g.position.x,
             saved_y = g.position.y,
-            "记录的位置不在任何屏幕上（多半是拔了显示器），已搬回可见区域"
+            "saved position is not on any screen (likely a monitor was disconnected); moved back into view"
         );
     }
 
@@ -40,13 +40,13 @@ pub fn restore(app: &AppHandle, saved: Option<WindowGeometry>) {
         y = safe.position.y,
         w = safe.size.width,
         h = safe.size.height,
-        "悬浮窗几何已恢复"
+        "overlay geometry restored"
     );
 }
 
 pub fn start_watch(app: &AppHandle) {
     if app.get_webview_window(LABEL).is_none() {
-        tracing::error!("找不到悬浮窗，位置与尺寸不会被记住");
+        tracing::error!("overlay window not found; position and size will not be remembered");
         return;
     }
 
@@ -75,7 +75,7 @@ pub fn start_watch(app: &AppHandle) {
         });
 
     if let Err(e) = spawned {
-        tracing::error!("无法启动几何监视线程：{e}");
+        tracing::error!("failed to start geometry watch thread: {e}");
     }
 }
 
@@ -98,24 +98,30 @@ fn log_monitors(app: &AppHandle) {
                 p.x,
                 p.y,
                 m.scale_factor(),
-                if is_primary { " (主)" } else { "" }
+                if is_primary { " (primary)" } else { "" }
             )
         })
         .collect();
 
-    tracing::info!(count = monitors.len(), "显示器布局：{}", desc.join(" | "));
+    tracing::info!(
+        count = monitors.len(),
+        "monitor layout: {}",
+        desc.join(" | ")
+    );
 }
 
 fn save(app: &AppHandle, g: WindowGeometry) {
     if let Err(e) = crate::prefs::update(app, |p| p.overlay_geometry = Some(g)) {
-        tracing::error!("悬浮窗位置保存失败，下次启动不会记住它：{e}");
+        tracing::error!(
+            "failed to save overlay position; it will not be remembered on next launch: {e}"
+        );
     } else {
         tracing::debug!(
             x = g.position.x,
             y = g.position.y,
             w = g.size.width,
             h = g.size.height,
-            "悬浮窗几何已保存"
+            "overlay geometry saved"
         );
     }
 }
@@ -140,7 +146,9 @@ fn clamp_to_visible(app: &AppHandle, g: WindowGeometry) -> WindowGeometry {
         Some(m) => m,
         None => {
             let Ok(Some(p)) = app.primary_monitor() else {
-                tracing::warn!("拿不到任何显示器信息，无法校验悬浮窗位置");
+                tracing::warn!(
+                    "no monitor information available; cannot validate overlay position"
+                );
                 return g;
             };
             primary = p;

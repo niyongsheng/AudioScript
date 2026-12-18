@@ -132,10 +132,10 @@ pub fn download_verified(
         if let Some(proxy) = system_proxy() {
             match ureq::Proxy::new(&proxy) {
                 Ok(parsed) => {
-                    tracing::debug!(proxy = %proxy, "模型下载使用系统代理");
+                    tracing::debug!(proxy = %proxy, "using system proxy for model download");
                     builder = builder.proxy(parsed);
                 }
-                Err(e) => tracing::warn!(proxy = %proxy, "系统代理地址无效：{e}"),
+                Err(e) => tracing::warn!(proxy = %proxy, "invalid system proxy address: {e}"),
             }
         }
     }

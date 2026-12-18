@@ -37,7 +37,7 @@ fn build_speech_bridge() {
     println!("cargo:rerun-if-env-changed=AUDIOSCRIPT_NO_MAC_SPEECH");
 
     if std::env::var_os("AUDIOSCRIPT_NO_MAC_SPEECH").is_some() {
-        println!("cargo:warning=AUDIOSCRIPT_NO_MAC_SPEECH 已设置，跳过 macOS 系统语音桥");
+        println!("cargo:warning=AUDIOSCRIPT_NO_MAC_SPEECH is set; skipping the macOS system speech bridge");
         return;
     }
 
@@ -45,12 +45,12 @@ fn build_speech_bridge() {
         Some(major) if major >= 26 => {}
         Some(major) => {
             println!(
-                "cargo:warning=macOS SDK 版本为 {major}，缺少 SpeechAnalyzer（需 26+），系统语音不可用"
+                "cargo:warning=macOS SDK version {major} lacks SpeechAnalyzer (requires 26+); system speech is unavailable"
             );
             return;
         }
         None => {
-            println!("cargo:warning=无法读取 macOS SDK 版本，跳过系统语音桥");
+            println!("cargo:warning=unable to read the macOS SDK version; skipping the system speech bridge");
             return;
         }
     }
@@ -59,7 +59,7 @@ fn build_speech_bridge() {
         Ok("aarch64") => "arm64",
         Ok("x86_64") => "x86_64",
         Ok(other) => {
-            println!("cargo:warning=不支持的系统语音目标架构 {other}");
+            println!("cargo:warning=unsupported target architecture for system speech: {other}");
             return;
         }
         Err(_) => return,
@@ -90,8 +90,8 @@ fn build_speech_bridge() {
 
     match status {
         Ok(status) if status.success() => {}
-        Ok(status) => panic!("编译 macOS 系统语音桥失败：swiftc 退出码 {status}"),
-        Err(e) => panic!("无法执行 swiftc：{e}"),
+        Ok(status) => panic!("failed to build the macOS system speech bridge: swiftc exited with {status}"),
+        Err(e) => panic!("failed to run swiftc: {e}"),
     }
 
     println!("cargo:rustc-link-search=native={}", out_dir.display());

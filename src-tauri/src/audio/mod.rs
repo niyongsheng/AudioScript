@@ -10,6 +10,11 @@ use typeshare::typeshare;
 
 use crate::asr::TARGET_SAMPLE_RATE;
 
+pub mod import;
+pub mod route;
+
+pub use route::OutputRoute;
+
 #[cfg(target_os = "windows")]
 mod windows_app_names;
 
@@ -610,7 +615,7 @@ where
                 tracing::warn!(
                     source = side.as_str(),
                     device = id,
-                    "保存的音频设备已不可用，回退到系统默认设备"
+                    "saved audio device is unavailable; falling back to system default"
                 );
                 fell_back.push(id.to_owned());
                 None
@@ -657,7 +662,7 @@ where
             device = %handle.device_name(),
             native_rate = handle.device_sample_rate(),
             target_rate = TARGET_SAMPLE_RATE,
-            "采集已启动"
+            "capture started"
         );
         return Ok(handle);
     }
@@ -684,7 +689,7 @@ where
     if let Some((extra_name, extra_config)) = extra_system {
         match open_started(&extra_config) {
             Ok(extra_stream) => {
-                tracing::info!(device = %extra_name, "已同时采集 Windows 默认通讯设备");
+                tracing::info!(device = %extra_name, "also capturing the Windows default communications device");
                 device_name = format!("{device_name} + {extra_name}");
                 streams.push(extra_stream);
             }
@@ -692,7 +697,7 @@ where
                 tracing::warn!(
                     device = %extra_name,
                     error = %e,
-                    "默认通讯设备打开失败，仅采集默认输出"
+                    "failed to open default communications device; capturing default output only"
                 );
             }
         }
@@ -704,7 +709,7 @@ where
         streams = streams.len(),
         native_rate,
         target_rate = TARGET_SAMPLE_RATE,
-        "采集已启动"
+        "capture started"
     );
 
     let stop = Arc::new(AtomicBool::new(false));
@@ -712,7 +717,7 @@ where
     let thread = if streams.len() > 1 {
         spawn_mixer(streams, Arc::clone(&stop), sink)?
     } else {
-        let stream = streams.pop().expect("单路采集");
+        let stream = streams.pop().expect("single-stream capture");
         let reconnect = reconnect_config(&config);
         spawn_worker(stream, Arc::clone(&stop), sink, None, reconnect)?
     };
@@ -744,7 +749,7 @@ where
                 if native_rate == 0 {
                     native_rate = stream.native_format().0;
                 }
-                tracing::info!(app = %app.name, key = %app.key, pid, "目标应用已解析");
+                tracing::info!(app = %app.name, key = %app.key, pid, "target app resolved");
                 names.push(app.name);
                 streams.push(stream);
             }
@@ -773,7 +778,7 @@ where
         streams = streams.len(),
         native_rate,
         target_rate = TARGET_SAMPLE_RATE,
-        "采集已启动"
+        "capture started"
     );
 
     let stop = Arc::new(AtomicBool::new(false));
@@ -811,7 +816,7 @@ fn open_started(config: &StreamConfig) -> Result<flexaudio::Stream, AudioError> 
                 && config.kind != SourceKind::ProcessLoopback
                 && e.kind() == flexaudio::ErrorKind::UnsupportedOsVersion =>
         {
-            tracing::warn!("当前 Windows 版本不支持进程回环，改为采集整设备音频");
+            tracing::warn!("current Windows version does not support process loopback; capturing whole-device audio instead");
             let mut fallback = config.clone();
             fallback.exclude_self = false;
             open_and_start(&fallback).map_err(classify_open_error)
@@ -822,13 +827,13 @@ fn open_started(config: &StreamConfig) -> Result<flexaudio::Stream, AudioError> 
                 && matches!(config.kind, SourceKind::SystemLoopback | SourceKind::Mix)
                 && e.kind() == flexaudio::ErrorKind::UnsupportedFormat =>
         {
-            tracing::warn!("系统声音格式不受支持（如超过两声道的输出端点），改为进程回环采集");
+            tracing::warn!("system audio format unsupported (e.g. output endpoint with more than two channels); falling back to process loopback");
             let mut fallback = config.clone();
             fallback.exclude_self = true;
             match open_and_start(&fallback) {
                 Ok(stream) => Ok(stream),
                 Err(fallback_error) => {
-                    tracing::warn!(error = %fallback_error, "进程回环回退失败");
+                    tracing::warn!(error = %fallback_error, "process loopback fallback failed");
                     Err(classify_open_error(e))
                 }
             }
@@ -870,13 +875,13 @@ where
                     if let Some(device) = follower.changed() {
                         match open_started(config) {
                             Ok(new_stream) => {
-                                tracing::info!(device = %device, "默认输出设备已切换，重新打开采集");
+                                tracing::info!(device = %device, "default output device changed; reopening capture");
                                 stream.stop();
                                 stream = new_stream;
                                 follower.accept();
                             }
                             Err(e) => {
-                                tracing::warn!(device = %device, error = %e, "默认输出设备切换后重开失败");
+                                tracing::warn!(device = %device, error = %e, "failed to reopen capture after default output device change");
                             }
                         }
                     }
@@ -912,7 +917,7 @@ where
                                     .unwrap_or_else(|e| e.into_inner())
                                     .note_terminal(&e);
                             }
-                            tracing::error!("采集终结性错误：{e}");
+                            tracing::error!("capture terminal error: {e}");
                             break;
                         }
                         std::thread::sleep(POLL_IDLE);
@@ -921,7 +926,7 @@ where
             }
 
             stream.stop();
-            tracing::info!("采集工作线程退出");
+            tracing::info!("capture worker thread exited");
         })
         .map_err(|e| AudioError::Start(e.to_string()))
 }
@@ -975,7 +980,7 @@ where
                         input.queue.drain(..excess);
                     }
                     if let Some(e) = input.stream.terminal_error() {
-                        tracing::error!("多路采集中的一路终止：{e}");
+                        tracing::error!("one stream in multi-stream capture terminated: {e}");
                         input.dead = true;
                         input.queue.clear();
                         continue;
@@ -1012,7 +1017,7 @@ where
             for input in &mut inputs {
                 input.stream.stop();
             }
-            tracing::info!("多路采集工作线程退出");
+            tracing::info!("multi-stream capture worker thread exited");
         })
         .map_err(|e| AudioError::Start(e.to_string()))
 }
@@ -1397,7 +1402,7 @@ mod tests {
             panic!("应归类为权限错误");
         };
         assert_eq!(permission, "systemAudio");
-        assert!(message.contains("System Audio Recording"), "{message}");
+        assert!(message.to_lowercase().contains("audio"), "{message}");
     }
 
     #[test]

@@ -456,7 +456,6 @@ export const id: Partial<Messages> = {
   'about.sponsorDescription': 'Jika AudioScript membantu Anda, dukung pengembangan selanjutnya di Afdian.',
   'about.afdian': 'Afdian',
   'about.licensesGroup': 'Lisensi open source',
-  'about.modelsLicenses': 'Model dan lisensi',
   'about.licenseFooter':
     'Proyek ini mengonversi bobot OPUS-MT ke CTranslate2 int8 dan kosakata SentencePiece ke tokenizer JSON; data pelatihan tidak berubah.',
   'about.modelLicense': 'Lisensi model',

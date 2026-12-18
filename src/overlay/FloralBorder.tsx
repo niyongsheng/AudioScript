@@ -26,7 +26,7 @@ export function useEggBloom() {
     if (!current) return
     active.current = null
     call('overlay_bloom_end')
-      .catch((e) => console.error('彩蛋花边收尾失败', e))
+      .catch((e) => console.error('failed to finish easter egg bloom', e))
       .finally(() => setBloom((latest) => (latest && latest.id === current.id ? null : latest)))
   }, [])
 
@@ -58,7 +58,7 @@ export function useEggBloom() {
         await call('overlay_bloom_begin', { margin })
         if (disposed || !(await win.isVisible())) end()
       } catch (e) {
-        console.error('彩蛋花边启动失败', e)
+        console.error('failed to start easter egg bloom', e)
         end()
       }
     }
@@ -79,7 +79,7 @@ export function useEggBloom() {
       for (const fn of unlisteners) fn()
       if (active.current) {
         active.current = null
-        call('overlay_bloom_end').catch((e) => console.error('彩蛋花边收尾失败', e))
+        call('overlay_bloom_end').catch((e) => console.error('failed to finish easter egg bloom', e))
       }
     }
   }, [end])

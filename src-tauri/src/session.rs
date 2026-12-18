@@ -1,4 +1,4 @@
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{RecvTimeoutError, Sender};
@@ -15,15 +15,19 @@ use crate::config::{
 };
 use crate::error::CmdError;
 use crate::i18n::{tf, tr, Key};
+use crate::language_guard::LanguageAlert;
+use crate::library;
 use crate::models::catalog;
 use crate::paths;
-use crate::transcript::{TranscriptSegment, TranscriptStore, TranslationState};
-use crate::translate::queue::{Job, JobQueue};
+use crate::session_core::{CoreConfig, CoreOutcome, SessionCore};
+use crate::session_recorder::RecorderHandle;
+use crate::transcript::{MarkdownMeta, SegmentState, TranscriptSegment, TranslationState};
+use crate::translate::queue::JobQueue;
 use crate::translate::Translator;
 
 const TRANSLATE_QUEUE_CAPACITY: usize = 32;
 
-fn create_translator(
+pub(crate) fn create_translator(
     roots: &paths::ModelSearchRoots,
     cfg: &TranslateConfig,
 ) -> Result<Box<dyn Translator>, String> {
@@ -35,7 +39,7 @@ fn create_translator(
                 via = resolved.via.as_str(),
                 path = %resolved.path.display(),
                 model = %entry.id,
-                "翻译模型目录"
+                "translation model directory"
             );
             let missing = paths::missing_mt_files(&resolved.path, entry)?;
             if !missing.is_empty() {
@@ -158,7 +162,7 @@ fn translator_for(
 ) -> Result<Arc<Mutex<Box<dyn Translator>>>, CmdError> {
     let key = translator_key(roots, cfg)?;
     if let Some(translator) = cached_translator(&key) {
-        tracing::info!(engine = cfg.engine.as_str(), "翻译引擎缓存命中");
+        tracing::info!(engine = cfg.engine.as_str(), "translation engine cache hit");
         return Ok(translator);
     }
 
@@ -186,91 +190,14 @@ fn translate_init_error(e: crate::translate::TranslateError) -> CmdError {
     }
 }
 
-fn is_han(c: char) -> bool {
-    matches!(c, '\u{3400}'..='\u{4DBF}' | '\u{4E00}'..='\u{9FFF}' | '\u{F900}'..='\u{FAFF}')
-}
-
-fn is_kana(c: char) -> bool {
-    matches!(c, '\u{3040}'..='\u{30FF}')
-}
-
-fn is_hangul(c: char) -> bool {
-    matches!(c, '\u{1100}'..='\u{11FF}' | '\u{3130}'..='\u{318F}' | '\u{AC00}'..='\u{D7AF}')
-}
-
-fn language_mismatch(text: &str, source_lang: &str) -> bool {
-    let mut han = 0usize;
-    let mut kana = 0usize;
-    let mut hangul = 0usize;
-    let mut latin = 0usize;
-    for c in text.chars() {
-        if is_han(c) {
-            han += 1;
-        } else if is_kana(c) {
-            kana += 1;
-        } else if is_hangul(c) {
-            hangul += 1;
-        } else if c.is_ascii_alphabetic() {
-            latin += 1;
-        }
-    }
-    let cjk = han + kana + hangul;
-    let total = cjk + latin;
-    if total < 2 {
-        return false;
-    }
-    if source_lang.starts_with("zh") {
-        latin >= 3 && latin * 10 >= total * 9
-    } else if source_lang.starts_with("en") {
-        cjk >= 2 && cjk * 4 >= total * 3
-    } else if source_lang.starts_with("ja") {
-        kana == 0 && (hangul > 0 || latin >= 3)
-    } else if source_lang.starts_with("ko") {
-        hangul == 0 && (kana > 0 || latin >= 3)
-    } else {
-        false
-    }
-}
-
-const MISMATCH_WINDOW: Duration = Duration::from_secs(20);
-const MISMATCH_MIN_DURATION: Duration = Duration::from_secs(10);
-const MISMATCH_MIN_SEGMENTS: usize = 3;
-
-#[derive(Default)]
-struct MismatchTracker {
-    window: VecDeque<(Instant, bool)>,
-}
-
-impl MismatchTracker {
-    fn observe(&mut self, now: Instant, mismatched: bool) -> bool {
-        self.window.push_back((now, mismatched));
-        while let Some((at, _)) = self.window.front() {
-            if now.duration_since(*at) > MISMATCH_WINDOW {
-                self.window.pop_front();
-            } else {
-                break;
-            }
-        }
-        if self.window.len() < MISMATCH_MIN_SEGMENTS {
-            return false;
-        }
-        let Some((first, _)) = self.window.front() else {
-            return false;
-        };
-        if now.duration_since(*first) < MISMATCH_MIN_DURATION {
-            return false;
-        }
-        let bad = self.window.iter().filter(|(_, m)| *m).count();
-        bad * 5 >= self.window.len() * 4
-    }
-}
-
 pub const EVENT_SEGMENTS: &str = "transcript://segments";
 pub const EVENT_TASK_STATE: &str = "transcript://state";
 pub const EVENT_AUDIO: &str = "transcript://audio";
 pub const EVENT_LEVEL: &str = "transcript://level";
 pub const EVENT_LANGUAGE_MISMATCH: &str = "transcript://language-mismatch";
 pub const EVENT_DEVICE_FALLBACK: &str = "transcript://device-fallback";
+pub const EVENT_ECHO_RISK: &str = "transcript://echo-risk";
+pub const EVENT_SAVED: &str = "transcript://saved";
 
 const FIRST_TEXT_BUDGET_MS: u128 = 200;
 
@@ -309,6 +236,8 @@ struct RunningSession {
     asr_engine: EngineType,
     translate_engine: TranslateEngine,
     mt_tier: MtModelTier,
+    meta: MarkdownMeta,
+    recorder: RecorderHandle,
 
     queue: Arc<JobQueue>,
     events: Sender<UiEvent>,
@@ -336,12 +265,14 @@ impl Drop for QueueGuard {
     }
 }
 
-enum UiEvent {
+pub(crate) enum UiEvent {
     Status(TaskStatus),
     Level(f64),
     Audio(AudioStatus),
     Segments(Vec<TranscriptSegment>),
-    LanguageMismatch(bool),
+    LanguageMismatch(LanguageAlert),
+    EchoRisk(bool),
+    Saved(String),
     DeviceFallback(DeviceFallbackEvent),
 }
 
@@ -374,32 +305,42 @@ pub fn init_emitter(app: &AppHandle) -> Result<(), String> {
                     UiEvent::Segments(segments) => emit_segments(&app, segments),
                     UiEvent::Level(level) => {
                         if let Err(e) = app.emit(EVENT_LEVEL, level) {
-                            tracing::debug!("广播电平失败（可能没有窗口）：{e}");
+                            tracing::debug!("failed to broadcast level (no window listening): {e}");
                         }
                     }
                     UiEvent::Audio(status) => {
                         if let Err(e) = app.emit(EVENT_AUDIO, status) {
-                            tracing::debug!("广播音频状态失败（可能没有窗口）：{e}");
+                            tracing::debug!("failed to broadcast audio status (no window listening): {e}");
                         }
                     }
-                    UiEvent::LanguageMismatch(mismatch) => {
-                        if let Err(e) = app.emit(EVENT_LANGUAGE_MISMATCH, mismatch) {
-                            tracing::debug!("广播语言不匹配提示失败（可能没有窗口）：{e}");
+                    UiEvent::LanguageMismatch(alert) => {
+                        if let Err(e) = app.emit(EVENT_LANGUAGE_MISMATCH, alert) {
+                            tracing::debug!("failed to broadcast language mismatch alert (no window listening): {e}");
+                        }
+                    }
+                    UiEvent::EchoRisk(risk) => {
+                        if let Err(e) = app.emit(EVENT_ECHO_RISK, risk) {
+                            tracing::debug!("failed to broadcast echo risk notice (no window listening): {e}");
+                        }
+                    }
+                    UiEvent::Saved(path) => {
+                        if let Err(e) = app.emit(EVENT_SAVED, path) {
+                            tracing::debug!("failed to broadcast saved transcript path (no window listening): {e}");
                         }
                     }
                     UiEvent::DeviceFallback(fallback) => {
                         if let Err(e) = app.emit(EVENT_DEVICE_FALLBACK, fallback) {
-                            tracing::debug!("广播设备回退提示失败（可能没有窗口）：{e}");
+                            tracing::debug!("failed to broadcast device fallback notice (no window listening): {e}");
                         }
                     }
                 }
 
                 let ms = t0.elapsed().as_millis();
                 if ms >= 300 {
-                    tracing::warn!(ms, "事件广播耗时异常");
+                    tracing::warn!(ms, "event broadcast took too long");
                 }
             }
-            tracing::debug!("事件线程退出");
+            tracing::debug!("event thread exited");
         })
         .map_err(|e| tf(Key::SessionEventThreadStartFailed, &[&e.to_string()]))?;
 
@@ -418,8 +359,12 @@ enum TranslateCommand {
     Start {
         queue: Arc<JobQueue>,
         translator: Arc<Mutex<Box<dyn Translator>>>,
-        store: Arc<Mutex<TranscriptStore>>,
+        core: Arc<Mutex<SessionCore>>,
         events: Sender<UiEvent>,
+        recorder: RecorderHandle,
+        source_lang: String,
+        target_lang: String,
+        glossary: crate::glossary::GlossaryStore,
     },
 }
 
@@ -433,41 +378,53 @@ pub fn init_translate_worker() -> Result<(), String> {
             while let Ok(TranslateCommand::Start {
                 queue,
                 translator,
-                store,
+                core,
                 events,
+                recorder,
+                source_lang,
+                target_lang,
+                glossary,
             }) = rx.recv()
             {
                 while let Some(job) = queue.pop_blocking() {
-                    let result = translator
-                        .lock()
-                        .expect("translator mutex poisoned")
-                        .translate(&job.text)
-                        .map_err(|e| e.to_string());
-
-                    let updated = {
-                        let mut s = store.lock().expect("transcript store mutex poisoned");
-                        s.set_translation(&job.segment_id, result).ok()
+                    let result = {
+                        let mut guard = translator.lock().expect("translator mutex poisoned");
+                        crate::translate::glossary::translate_with_glossary(
+                            &mut **guard,
+                            &glossary,
+                            &source_lang,
+                            &target_lang,
+                            &job.text,
+                        )
+                        .map_err(|e| e.to_string())
                     };
 
-                    if let Some(seg) = updated {
-                        match seg.translation_state {
-                            TranslationState::Done => {
-                                tracing::info!(
-                                    "[译文] {}",
-                                    seg.translation.as_deref().unwrap_or("")
-                                )
-                            }
-                            TranslationState::Failed => {
-                                tracing::warn!(id = %seg.id, "[译文] 失败，该段只显示原文")
-                            }
-                            _ => {}
+                    let outcome = {
+                        let mut session = core.lock().expect("session core mutex poisoned");
+                        session.on_translation(&job.segment_id, result)
+                    };
+
+                    let Some(seg) = outcome.changed.into_iter().next() else {
+                        continue;
+                    };
+                    recorder.translation(&seg);
+                    match seg.translation_state {
+                        TranslationState::Done => {
+                            tracing::info!(
+                                "[translation] {}",
+                                seg.translation.as_deref().unwrap_or("")
+                            )
                         }
-                        let _ = events.send(UiEvent::Segments(vec![seg]));
+                        TranslationState::Failed => {
+                            tracing::warn!(id = %seg.id, "[translation] failed; showing source text only for this segment")
+                        }
+                        _ => {}
                     }
+                    let _ = events.send(UiEvent::Segments(vec![seg]));
                 }
-                tracing::info!("翻译工作线程空闲");
+                tracing::info!("translate worker idle");
             }
-            tracing::debug!("翻译线程退出");
+            tracing::debug!("translate thread exited");
         })
         .map_err(|e| tf(Key::SessionTranslateThreadStartFailed, &[&e.to_string()]))?;
     let _ = TRANSLATE_TX.set(tx);
@@ -483,15 +440,28 @@ pub struct SessionInfo {
     pub device_sample_rate: Option<u32>,
 }
 
-#[derive(Default)]
 pub struct SessionState {
-    store: Arc<Mutex<TranscriptStore>>,
+    core: Arc<Mutex<SessionCore>>,
     running: Mutex<Option<RunningSession>>,
     status: Mutex<TaskStatus>,
     started_at: Mutex<Option<Instant>>,
     first_text_logged: AtomicBool,
     audio_started_at: Arc<Mutex<Option<Instant>>>,
     teardown_active: AtomicBool,
+}
+
+impl Default for SessionState {
+    fn default() -> Self {
+        Self {
+            core: Arc::new(Mutex::new(SessionCore::default())),
+            running: Mutex::new(None),
+            status: Mutex::new(TaskStatus::default()),
+            started_at: Mutex::new(None),
+            first_text_logged: AtomicBool::new(false),
+            audio_started_at: Arc::new(Mutex::new(None)),
+            teardown_active: AtomicBool::new(false),
+        }
+    }
 }
 
 impl SessionState {
@@ -509,12 +479,16 @@ impl SessionState {
         let ms = t0.elapsed().as_millis();
         let within_budget = ms <= FIRST_TEXT_BUDGET_MS;
         if within_budget {
-            tracing::info!(ms, budget = FIRST_TEXT_BUDGET_MS, "首次出字：达标");
+            tracing::info!(
+                ms,
+                budget = FIRST_TEXT_BUDGET_MS,
+                "first text: within budget"
+            );
         } else {
             tracing::warn!(
                 ms,
                 budget = FIRST_TEXT_BUDGET_MS,
-                "首次出字：**超出预算**（含引擎加载——模型是在点开始时才加载的）"
+                "first text: **over budget** (includes engine loading; models load when Start is clicked)"
             );
         }
         let asr_tier = self
@@ -524,9 +498,9 @@ impl SessionState {
             .as_ref()
             .map_or("unknown", |session| session.asr_tier.as_str());
         let segments = self
-            .store
+            .core
             .lock()
-            .expect("transcript store mutex poisoned")
+            .expect("session core mutex poisoned")
             .segment_count() as u64;
         crate::telemetry::track(
             app,
@@ -551,11 +525,10 @@ impl SessionState {
     }
 
     pub fn snapshot(&self) -> Vec<TranscriptSegment> {
-        self.store
+        self.core
             .lock()
-            .expect("transcript store mutex poisoned")
+            .expect("session core mutex poisoned")
             .snapshot()
-            .to_vec()
     }
 
     pub fn is_running(&self) -> bool {
@@ -574,7 +547,10 @@ impl SessionState {
         }
         let idle = !self.teardown_active.load(Ordering::SeqCst);
         if waited_ms > 0 {
-            tracing::info!(ms = waited_ms, "等待上一次会话收尾完成");
+            tracing::info!(
+                ms = waited_ms,
+                "waiting for previous session teardown to finish"
+            );
         }
         idle
     }
@@ -612,6 +588,7 @@ pub fn start(
     cfg: SessionConfig,
     source: audio::AudioSourceKind,
     devices: audio::DeviceSelection,
+    record_audio: bool,
 ) -> Result<audio::DeviceSelection, CmdError> {
     let mut cfg = cfg;
     let prefs = crate::prefs::load(app);
@@ -625,7 +602,7 @@ pub fn start(
     .to_owned();
     cfg.translate.target_lang = target_lang;
 
-    tracing::info!("启动：收到命令");
+    tracing::info!("start: command received");
     let state = app.state::<SessionState>();
 
     if state.is_running() {
@@ -652,6 +629,8 @@ pub fn start(
         .expect("audio start mutex poisoned") = None;
 
     let roots = paths::search_roots(app);
+    let library = paths::library(app)
+        .ok_or_else(|| CmdError::Failed(tf(Key::SessionLibraryDirMissing, &[])))?;
 
     let (mut engine, engine_cfg): (Box<dyn AsrEngine>, AsrConfig) = match cfg.asr.engine_type {
         EngineType::MacNative => {
@@ -688,7 +667,7 @@ pub fn start(
                     )
                     .into());
                 }
-                tracing::info!(path = %dir.display(), "使用自定义 ASR 模型目录");
+                tracing::info!(path = %dir.display(), "using custom ASR model directory");
                 dir
             } else {
                 let resolved = paths::locate_asr(&roots, prefs.asr_model_tier)?;
@@ -696,7 +675,7 @@ pub fn start(
                     tier = prefs.asr_model_tier.as_str(),
                     via = resolved.via.as_str(),
                     path = %resolved.path.display(),
-                    "会话使用 ASR 模型"
+                    "session using ASR model"
                 );
                 let missing = paths::missing_asr_files(&resolved.path, asr_entry)?;
                 if !missing.is_empty() {
@@ -743,29 +722,74 @@ pub fn start(
         engine = cfg.asr.engine_type.as_str(),
         caps = ?engine.capabilities(),
         ms = t0.elapsed().as_millis(),
-        "ASR 引擎已就绪"
+        "ASR engine ready"
     );
 
     let engine: Arc<Mutex<Box<dyn AsrEngine>>> = Arc::new(Mutex::new(engine));
 
     let translator = translator_for(&roots, &cfg.translate)?;
 
-    let queue = Arc::new(JobQueue::new(TRANSLATE_QUEUE_CAPACITY));
-    let mut queue_guard = QueueGuard::new(Arc::clone(&queue));
+    let translate_enabled = cfg.translate.engine != TranslateEngine::Off;
+    let meta = MarkdownMeta {
+        id: uuid::Uuid::new_v4().to_string(),
+        date: library::now_iso8601(),
+        title: if record_audio {
+            library::meeting_title_now()
+        } else {
+            library::session_title_now()
+        },
+        duration_ms: 0,
+        language: cfg.translate.source_lang.clone(),
+        target_language: if translate_enabled
+            && crate::config::base_lang(&cfg.translate.target_lang)
+                != crate::config::base_lang(&cfg.translate.source_lang)
+        {
+            Some(cfg.translate.target_lang.clone())
+        } else {
+            None
+        },
+        audio_source: Some(source.as_str().to_owned()),
+        asr_engine: Some(cfg.asr.engine_type.as_str().to_owned()),
+        translate_engine: Some(cfg.translate.engine.as_str().to_owned()),
+    };
     let events = events_sender()?;
-
     let translate_tx = TRANSLATE_TX
         .get()
         .ok_or_else(|| tr(Key::SessionTranslateThreadMissing))?
         .clone();
-    translate_tx
+    let recorder = RecorderHandle::start(
+        library.clone(),
+        &meta,
+        prefs.debug_dump,
+        library::now_ms(),
+        record_audio,
+    );
+    {
+        let mut core = state.core.lock().expect("session core mutex poisoned");
+        *core = SessionCore::new(CoreConfig {
+            source_lang: cfg.translate.source_lang.clone(),
+            translate_enabled,
+        });
+    }
+    let queue = Arc::new(JobQueue::new(TRANSLATE_QUEUE_CAPACITY));
+    let mut queue_guard = QueueGuard::new(Arc::clone(&queue));
+    let _ = events.send(UiEvent::Segments(Vec::new()));
+    if translate_tx
         .send(TranslateCommand::Start {
             queue: Arc::clone(&queue),
             translator: Arc::clone(&translator),
-            store: Arc::clone(&state.store),
+            core: Arc::clone(&state.core),
             events: events.clone(),
+            recorder: recorder.clone(),
+            source_lang: cfg.translate.source_lang.clone(),
+            target_lang: cfg.translate.target_lang.clone(),
+            glossary: crate::glossary::GlossaryStore::new(library.data_dir()),
         })
-        .map_err(|_| tr(Key::SessionTranslateThreadExited).to_string())?;
+        .is_err()
+    {
+        recorder.cancel();
+        return Err(tr(Key::SessionTranslateThreadExited).to_string().into());
+    }
 
     let caps = translator
         .lock()
@@ -775,13 +799,51 @@ pub fn start(
         engine = cfg.translate.engine.as_str(),
         ?caps,
         ms = t0.elapsed().as_millis(),
-        "翻译引擎已就绪"
+        "translation engine ready"
     );
 
-    let store = Arc::clone(&state.store);
+    if source == audio::AudioSourceKind::Mix {
+        let route = audio::route::current_output_route();
+        let echo_risk = route == audio::OutputRoute::Speakers;
+        tracing::info!(route = ?route, echo_risk, "mix audio output route detected");
+        recorder.event(
+            "output_route",
+            serde_json::json!({ "route": format!("{route:?}"), "echoRisk": echo_risk }),
+        );
+        let _ = events.send(UiEvent::EchoRisk(echo_risk));
+    }
+
+    let live_speaker = if crate::overlay::config(app).show_speaker {
+        let store = crate::voiceprint::VoicePrintStore::new(library.data_dir());
+        if store.load().is_empty() {
+            tracing::info!("live speaker identification skipped: no voiceprints stored");
+            None
+        } else {
+            match crate::diarization::resolve_embedding_model(&roots) {
+                Ok(model) => Some((model, store)),
+                Err(e) => {
+                    tracing::warn!("live speaker identification disabled: {e}");
+                    None
+                }
+            }
+        }
+    } else {
+        None
+    };
+    if live_speaker.is_some() {
+        tracing::info!("live speaker identification enabled");
+    }
+    let speaker_ctx = live_speaker;
+    let mut speaker_ring = speaker_ctx
+        .as_ref()
+        .map(|_| crate::speaker::AudioRing::new());
+    let mut speaker_seen: HashSet<String> = HashSet::new();
+
+    let core_for_sink = Arc::clone(&state.core);
     let engine_for_sink = Arc::clone(&engine);
     let queue_for_sink = Arc::clone(&queue);
     let events_for_sink = events.clone();
+    let recorder_for_sink = recorder.clone();
 
     let mut last_emit = Instant::now()
         .checked_sub(EMIT_INTERVAL)
@@ -796,25 +858,25 @@ pub fn start(
     let mut level_sq = 0.0f64;
     let mut level_n = 0usize;
     let mut level_emit_failed = false;
-    let mut language_mismatch_reported = false;
-    let mut mismatch_tracker = MismatchTracker::default();
 
-    tracing::info!("启动采集");
+    tracing::info!("starting capture");
     let translate_source_is_zh = cfg.translate.source_lang.starts_with("zh");
-    let translate_source_lang = cfg.translate.source_lang.clone();
-    let translate_enabled = cfg.translate.engine != TranslateEngine::Off;
-    let language_check_enabled = cfg.translate.engine == TranslateEngine::LocalNmt;
     let zh_script = cfg.translate.zh_script;
     let audio_clock = Arc::clone(&state.audio_started_at);
     let capture = audio::start(source, &devices, move |chunk: &[f32]| {
-        {
+        let audio_ms = {
             let mut clock = audio_clock.lock().expect("audio start mutex poisoned");
-            if clock.is_none() {
-                *clock = Some(Instant::now());
-            }
-        }
+            let started = *clock.get_or_insert_with(Instant::now);
+            started.elapsed().as_millis() as u64
+        };
 
         let sum_sq = chunk.iter().map(|&s| (s as f64) * (s as f64)).sum::<f64>();
+        let chunk_rms = audio::rms(sum_sq, chunk.len());
+        let chunk_ms = (chunk.len() as u64 * 1000) / TARGET_SAMPLE_RATE as u64;
+        recorder_for_sink.pcm(chunk);
+        if let Some(ring) = speaker_ring.as_mut() {
+            ring.push(chunk);
+        }
         energy += sum_sq;
         energy_n += chunk.len();
         level_sq += sum_sq;
@@ -824,7 +886,7 @@ pub fn start(
             let level = audio::rms(level_sq, level_n);
             if events_for_sink.send(UiEvent::Level(level)).is_err() && !level_emit_failed {
                 level_emit_failed = true;
-                tracing::error!("事件线程已退出，后续电平不再广播");
+                tracing::error!("event thread has exited; level updates will no longer be broadcast");
             }
             last_level = Instant::now();
             level_sq = 0.0;
@@ -833,24 +895,24 @@ pub fn start(
 
         if last_beat.elapsed() >= HEARTBEAT_INTERVAL {
             let rms = audio::rms(energy, energy_n);
-            let count = store
+            let count = core_for_sink
                 .lock()
-                .expect("transcript store mutex poisoned")
+                .expect("session core mutex poisoned")
                 .segment_count();
             let silent = rms < SILENCE_RMS;
 
             if silent {
                 let hint = if count > 0 {
-                    "已转出过文字，多半只是暂时没有音频（暂停或静音段落），不一定是故障"
+                    "text has been transcribed already; there is probably just no audio right now (paused or silent passage), not necessarily a fault"
                 } else if matches!(
                     source,
                     audio::AudioSourceKind::Loopback
                         | audio::AudioSourceKind::Mix
                         | audio::AudioSourceKind::App
                 ) {
-                    "还没转出任何文字。确认播放器在出声；若确实在播，检查「屏幕与系统音频录制」权限"
+                    "no text transcribed yet. Make sure the player is outputting sound; if it is, check the Screen & System Audio Recording permission"
                 } else {
-                    "还没转出任何文字，麦克风可能未授权、被占用，或所选设备是虚拟回环"
+                    "no text transcribed yet; the microphone may be unauthorized or in use, or the selected device is a virtual loopback"
                 };
 
                 if count > 0 {
@@ -859,7 +921,7 @@ pub fn start(
                             rms = format!("{rms:.6}"),
                             segments = count,
                             source = source.as_str(),
-                            "音频电平接近零：{hint}"
+                            "audio level near zero: {hint}"
                         );
                     }
                 } else {
@@ -867,7 +929,7 @@ pub fn start(
                         rms = format!("{rms:.6}"),
                         segments = count,
                         source = source.as_str(),
-                        "**音频电平接近零**：{hint}"
+                        "**audio level near zero**: {hint}"
                     );
                 }
             } else {
@@ -875,9 +937,11 @@ pub fn start(
                     rms = format!("{rms:.4}"),
                     segments = count,
                     source = source.as_str(),
-                    "心跳"
+                    "heartbeat"
                 );
             }
+
+            recorder_for_sink.audio(rms, silent, count);
 
             if was_silent != Some(silent) {
                 was_silent = Some(silent);
@@ -898,98 +962,101 @@ pub fn start(
             match eng.feed_pcm(chunk) {
                 Ok(d) => d,
                 Err(e) => {
-                    tracing::error!("引擎处理音频失败：{e}");
+                    tracing::error!("engine failed to process audio: {e}");
                     return;
                 }
             }
         };
-        if deltas.is_empty() {
-            return;
-        }
         if translate_source_is_zh && zh_script == ZhScript::Traditional {
             for d in &mut deltas {
                 d.text = crate::translate::script::to_traditional(&d.text);
             }
         }
 
-        let to_translate = {
-            let mut s = store.lock().expect("transcript store mutex poisoned");
-            match s.apply(deltas) {
-                Ok(changed) => {
-                    let mut ids = Vec::new();
-                    for seg in &changed {
-                        let frozen = seg.state.is_frozen();
-                        let mismatched = language_check_enabled
-                            && frozen
-                            && language_mismatch(&seg.text, &translate_source_lang);
-                        if frozen
-                            && language_check_enabled
-                            && mismatch_tracker.observe(Instant::now(), mismatched)
-                        {
-                            if !language_mismatch_reported {
-                                language_mismatch_reported = true;
-                                tracing::warn!(
-                                    source_lang = %translate_source_lang,
-                                    "识别文本与源语言设置持续不一致，跳过翻译"
-                                );
-                                let _ = events_for_sink.send(UiEvent::LanguageMismatch(true));
-                            }
-                        }
-                        if translate_enabled
-                            && frozen
-                            && seg.translation_state == TranslationState::Idle
-                            && !mismatched
-                        {
-                            ids.push(seg.id.clone());
-                        }
-                        if seg.state != crate::transcript::SegmentState::Partial {
-                            let audio_ms: i128 = audio_clock
-                                .lock()
-                                .expect("audio start mutex poisoned")
-                                .map(|a| a.elapsed().as_millis() as i128)
-                                .unwrap_or(0);
-                            tracing::info!(
-                                start_ms = seg.start_ms,
-                                end_ms = seg.end_ms,
-                                gap_ms = audio_ms - seg.end_ms as i128,
-                                "[定稿] {}",
-                                seg.text
-                            );
-                        }
-                    }
-
-                    let marked = s.mark_pending_translation(&ids);
-                    pending.extend(changed);
-                    marked
-                }
-                Err(e) => {
-                    tracing::error!("段落状态机拒绝了引擎输出：{e}");
-                    return;
-                }
+        let (audio_alert, outcome) = {
+            let mut core = core_for_sink
+                .lock()
+                .expect("session core mutex poisoned");
+            let audio_alert = core.on_audio(chunk_rms, chunk_ms, audio_ms);
+            let outcome = if deltas.is_empty() {
+                None
+            } else {
+                Some(core.apply_deltas(deltas, audio_ms))
+            };
+            (audio_alert, outcome)
+        };
+        if let Some(alert) = &audio_alert {
+            report_language_alert(alert, &events_for_sink, &recorder_for_sink);
+        }
+        let Some(outcome) = outcome else {
+            return;
+        };
+        let outcome = match outcome {
+            Ok(outcome) => outcome,
+            Err(e) => {
+                tracing::error!("segment state machine rejected engine output: {e}");
+                return;
             }
         };
-
-        for seg in to_translate {
-            let dropped = queue_for_sink.push(Job {
-                segment_id: seg.id.clone(),
-                text: seg.text.clone(),
-            });
+        if let Some(alert) = &outcome.language_alert {
+            report_language_alert(alert, &events_for_sink, &recorder_for_sink);
+        }
+        let CoreOutcome {
+            changed, jobs, ..
+        } = outcome;
+        for seg in &changed {
+            if seg.state != SegmentState::Partial {
+                tracing::info!(
+                    start_ms = seg.start_ms,
+                    end_ms = seg.end_ms,
+                    gap_ms = audio_ms as i128 - seg.end_ms as i128,
+                    "[final] {}",
+                    seg.text
+                );
+            }
+            recorder_for_sink.segment(seg);
+            if let (Some((model, store)), Some(ring)) = (&speaker_ctx, speaker_ring.as_ref()) {
+                if seg.state == SegmentState::Final
+                    && seg.speaker.is_none()
+                    && speaker_seen.insert(seg.id.clone())
+                {
+                    let samples = ring.slice_ms(seg.start_ms, seg.end_ms);
+                    let speech_seconds = samples.len() as f32 / TARGET_SAMPLE_RATE as f32;
+                    if speech_seconds >= crate::voiceprint::LIVE_MIN_SPEECH_SECONDS {
+                        crate::speaker::submit(crate::speaker::SpeakerJob {
+                            segment_id: seg.id.clone(),
+                            samples,
+                            speech_seconds,
+                            model: model.clone(),
+                            voiceprints: store.clone(),
+                            core: Arc::clone(&core_for_sink),
+                            events: events_for_sink.clone(),
+                            recorder: recorder_for_sink.clone(),
+                        });
+                    }
+                }
+            }
+        }
+        for job in jobs {
+            let dropped = queue_for_sink.push(job);
             if let Some(d) = dropped {
                 tracing::warn!(
                     dropped_ms = d.segment_id,
-                    "翻译队列溢出，丢弃最旧的任务（翻译跟不上实时）"
+                    "translation queue overflowed; dropped oldest job (translation can't keep up in real time)"
                 );
             }
-            pending.push(seg);
         }
-
+        pending.extend(changed);
         if last_emit.elapsed() >= EMIT_INTERVAL && !pending.is_empty() {
             let batch = coalesce(std::mem::take(&mut pending));
             let _ = events_for_sink.send(UiEvent::Segments(batch));
             last_emit = Instant::now();
         }
     })
-    .map_err(|e| tf(Key::SessionStartCaptureFailed, &[&e.to_string()]))?;
+    .map_err(|e| {
+        recorder.cancel();
+        tf(Key::SessionStartCaptureFailed, &[&e.to_string()])
+    })?;
 
     if !capture.fell_back_from().is_empty() {
         let _ = events.send(UiEvent::DeviceFallback(DeviceFallbackEvent {
@@ -1007,7 +1074,7 @@ pub fn start(
         device_sample_rate,
         target_sample_rate = TARGET_SAMPLE_RATE,
         setup_ms = t0.elapsed().as_millis(),
-        "转写会话已开始"
+        "transcription session started"
     );
 
     let _ = events.send(UiEvent::Status(TaskStatus::Capturing));
@@ -1025,11 +1092,14 @@ pub fn start(
         asr_engine: cfg.asr.engine_type,
         translate_engine: cfg.translate.engine,
         mt_tier: cfg.translate.mt_model_tier,
+        meta,
+        recorder,
         queue,
         events,
     });
     queue_guard.disarm();
     state.set_status(TaskStatus::Capturing);
+    crate::power::acquire("transcribing");
 
     crate::telemetry::track(
         app,
@@ -1057,7 +1127,7 @@ pub fn stop(app: &AppHandle) -> Result<(), String> {
 }
 
 pub fn stop_with_reason(app: &AppHandle, reason: &'static str) -> Result<(), String> {
-    tracing::info!("停止：收到命令");
+    tracing::info!("stop: command received");
     let state = app.state::<SessionState>();
 
     let Some(session) = state
@@ -1067,10 +1137,10 @@ pub fn stop_with_reason(app: &AppHandle, reason: &'static str) -> Result<(), Str
         .take()
     else {
         state.set_status(TaskStatus::Ready);
-        tracing::info!("停止：没有运行中的会话，直接返回");
+        tracing::info!("stop: no running session; returning immediately");
         return Ok(());
     };
-    tracing::info!("停止：已摘除运行会话");
+    tracing::info!("stop: detached running session");
 
     let audio_ms = {
         let clock = state
@@ -1083,12 +1153,13 @@ pub fn stop_with_reason(app: &AppHandle, reason: &'static str) -> Result<(), Str
     };
     session.capture.request_stop();
     session.queue.close();
+    crate::power::release();
 
     let (segments, had_text) = {
-        let store = state.store.lock().expect("transcript store mutex poisoned");
+        let core = state.core.lock().expect("session core mutex poisoned");
         (
-            store.segment_count() as u64,
-            store.snapshot().iter().any(TranscriptSegment::has_text),
+            core.segment_count() as u64,
+            core.snapshot().iter().any(TranscriptSegment::has_text),
         )
     };
     crate::telemetry::track(
@@ -1109,7 +1180,7 @@ pub fn stop_with_reason(app: &AppHandle, reason: &'static str) -> Result<(), Str
 
     state.set_status(TaskStatus::Ready);
     let _ = session.events.send(UiEvent::Status(TaskStatus::Ready));
-    tracing::info!("停止：状态已就绪，收尾转入后台");
+    tracing::info!("stop: status ready; teardown moved to background");
 
     state.teardown_active.store(true, Ordering::SeqCst);
 
@@ -1119,12 +1190,16 @@ pub fn stop_with_reason(app: &AppHandle, reason: &'static str) -> Result<(), Str
     match TEARDOWN_TX.get() {
         Some(tx) => {
             if let Err(err) = tx.send(task) {
-                tracing::error!("收尾线程已退出，改为在命令线程收尾");
+                tracing::error!(
+                    "teardown thread has exited; running teardown on the command thread"
+                );
                 (err.0)();
             }
         }
         None => {
-            tracing::error!("收尾线程未初始化，改为在命令线程收尾");
+            tracing::error!(
+                "teardown thread not initialized; running teardown on the command thread"
+            );
             task();
         }
     }
@@ -1145,7 +1220,7 @@ pub fn init_teardown_executor() -> Result<(), String> {
             while let Ok(task) = rx.recv() {
                 task();
             }
-            tracing::debug!("收尾线程退出");
+            tracing::debug!("teardown thread exited");
         })
         .map_err(|e| tf(Key::SessionTeardownThreadStartFailed, &[&e.to_string()]))?;
     let _ = TEARDOWN_TX.set(tx);
@@ -1157,7 +1232,7 @@ fn finish_teardown(app: &AppHandle, session: RunningSession) {
         teardown(app, session);
     }));
     if outcome.is_err() {
-        tracing::error!("收尾线程异常退出");
+        tracing::error!("teardown thread exited unexpectedly");
     }
     app.state::<SessionState>()
         .teardown_active
@@ -1170,66 +1245,130 @@ fn teardown(app: &AppHandle, session: RunningSession) {
         engine,
         queue,
         events,
+        meta,
+        recorder,
         ..
     } = session;
     let t0 = Instant::now();
 
-    tracing::info!("收尾：等待采集线程退出");
+    tracing::info!("teardown: waiting for capture thread to exit");
     drop(capture);
-    tracing::info!(ms = t0.elapsed().as_millis(), "收尾：采集线程已退出");
+    tracing::info!(
+        ms = t0.elapsed().as_millis(),
+        "teardown: capture thread exited"
+    );
 
     let dropped = queue.clear();
     if dropped > 0 {
-        tracing::info!(dropped, "停止时丢弃了积压的翻译任务");
+        tracing::info!(dropped, "dropped queued translation jobs on stop");
     }
     queue.close();
     tracing::info!(
         ms = t0.elapsed().as_millis(),
-        "收尾：翻译队列已关闭，翻译引擎保留在缓存"
+        "teardown: translation queue closed; translation engine kept in cache"
     );
 
-    tracing::info!("收尾：冲刷引擎");
+    tracing::info!("teardown: flushing engine");
     let tail = {
         let mut eng = engine.lock().expect("engine mutex poisoned");
         let flushed = eng.flush();
         eng.shutdown();
         flushed
     };
+    let state = app.state::<SessionState>();
+    let audio_ms = state
+        .audio_started_at
+        .lock()
+        .expect("audio start mutex poisoned")
+        .map(|t| t.elapsed().as_millis() as u64)
+        .unwrap_or(0);
     let changed = match tail {
         Ok(tail) if !tail.is_empty() => {
-            let state = app.state::<SessionState>();
-            let applied = {
-                let mut s = state.store.lock().expect("transcript store mutex poisoned");
-                s.apply(tail)
+            let outcome = {
+                let mut core = state.core.lock().expect("session core mutex poisoned");
+                core.apply_deltas(tail, audio_ms)
             };
-            match applied {
-                Ok(changed) => changed,
+            match outcome {
+                Ok(outcome) => {
+                    for seg in &outcome.changed {
+                        recorder.segment(seg);
+                    }
+                    outcome.changed
+                }
                 Err(e) => {
-                    tracing::error!("收尾段落被状态机拒绝：{e}");
+                    tracing::error!("teardown segment rejected by state machine: {e}");
                     Vec::new()
                 }
             }
         }
         Ok(_) => Vec::new(),
         Err(e) => {
-            tracing::error!("冲刷引擎失败：{e}");
+            tracing::error!("failed to flush engine: {e}");
             Vec::new()
         }
     };
-    tracing::info!(ms = t0.elapsed().as_millis(), "收尾：引擎已关闭");
+    tracing::info!(ms = t0.elapsed().as_millis(), "teardown: engine closed");
 
     if !changed.is_empty() {
         let _ = events.send(UiEvent::Segments(changed));
     }
+
+    let segments = state
+        .core
+        .lock()
+        .expect("session core mutex poisoned")
+        .snapshot();
+    if let Some(library) = paths::library(app) {
+        if let Some(outcome) = recorder.finish(library.clone(), &meta, &segments) {
+            if let Some(audio) = outcome.audio {
+                if let Err(e) =
+                    crate::postprocess::prepare_session(&library, &meta, &segments, &audio)
+                {
+                    tracing::error!("failed to prepare manual speaker post-processing: {e}");
+                }
+            }
+            let _ = events.send(UiEvent::Saved(outcome.saved.display().to_string()));
+        }
+    } else {
+        tracing::error!("teardown could not determine the transcript library directory; transcript not saved to library");
+        recorder.cancel();
+    }
+    crate::power::release();
 }
 
 pub fn clear(app: &AppHandle) {
     let state = app.state::<SessionState>();
-    {
-        let mut store = state.store.lock().expect("transcript store mutex poisoned");
-        *store = TranscriptStore::new();
-    }
+    state
+        .core
+        .lock()
+        .expect("session core mutex poisoned")
+        .clear();
     emit_segments(app, Vec::new());
+}
+
+fn report_language_alert(
+    alert: &LanguageAlert,
+    events: &Sender<UiEvent>,
+    recorder: &RecorderHandle,
+) {
+    tracing::warn!(
+        detected = ?alert.detected,
+        reason = ?alert.reason,
+        rate = ?alert.rate,
+        share = ?alert.share,
+        "detected language does not match the source language setting; prompting user to switch"
+    );
+    recorder.language(
+        Some(alert),
+        serde_json::json!({
+            "trigger": "language_alert",
+            "detected": alert.detected,
+            "reason": alert.reason,
+            "rate": alert.rate,
+            "share": alert.share,
+        }),
+    );
+    let _ = events.send(UiEvent::LanguageMismatch(alert.clone()));
 }
 
 fn coalesce(batch: Vec<TranscriptSegment>) -> Vec<TranscriptSegment> {
@@ -1258,7 +1397,7 @@ fn emit_segments(app: &AppHandle, segments: Vec<TranscriptSegment>) {
     let has_text = segments.iter().any(TranscriptSegment::has_text);
 
     if let Err(e) = app.emit(EVENT_SEGMENTS, segments) {
-        tracing::debug!("广播段落失败（可能没有窗口在监听）：{e}");
+        tracing::debug!("failed to broadcast segments (no window listening): {e}");
     }
 
     if has_text {
@@ -1269,7 +1408,7 @@ fn emit_segments(app: &AppHandle, segments: Vec<TranscriptSegment>) {
 fn emit_status(app: &AppHandle, status: TaskStatus) {
     crate::tray::sync_task_state(app, status);
     if let Err(e) = app.emit(EVENT_TASK_STATE, status) {
-        tracing::debug!("广播任务状态失败（可能没有窗口在监听）：{e}");
+        tracing::debug!("failed to broadcast task status (no window listening): {e}");
     }
 }
 
@@ -1288,6 +1427,7 @@ mod tests {
             translation_state: crate::transcript::TranslationState::Idle,
             state: SegmentState::Partial,
             revision: rev,
+            speaker: None,
         }
     }
 
@@ -1314,80 +1454,9 @@ mod tests {
     }
 
     #[test]
-    fn script_mismatch_is_detected_only_for_dominant_scripts() {
-        assert!(language_mismatch("你好，世界。", "en"));
-        assert!(!language_mismatch("hello world", "en"));
-        assert!(language_mismatch("hello world", "zh"));
-        assert!(!language_mismatch("你好，世界。", "zh"));
-        assert!(
-            !language_mismatch("OpenAI 很好", "en"),
-            "中英混说里的中文片段不该被判为语言不匹配"
-        );
-        assert!(!language_mismatch("我们用 OpenAI 很好", "en"));
-        assert!(language_mismatch("这个方案不错", "en"));
-        assert!(!language_mismatch("OpenAI 很好", "zh"));
-        assert!(!language_mismatch(
-            "The meeting with 王伟 was productive",
-            "en"
-        ));
-        assert!(!language_mismatch("Hi", "zh"));
-    }
-
-    #[test]
-    fn script_mismatch_covers_multilingual_sources() {
-        assert!(language_mismatch("hello world", "ja"));
-        assert!(!language_mismatch("こんにちは", "ja"));
-        assert!(language_mismatch("안녕하세요", "ja"));
-        assert!(language_mismatch("hello world", "ko"));
-        assert!(!language_mismatch("안녕하세요", "ko"));
-        assert!(!language_mismatch("hello world", "fr"));
-        assert!(!language_mismatch("bonjour tout le monde", "fr"));
-    }
-
-    #[test]
-    fn mismatch_alert_waits_for_a_sustained_window() {
-        let t0 = Instant::now();
-        let mut tracker = MismatchTracker::default();
-        for i in 0..3 {
-            assert!(!tracker.observe(t0 + Duration::from_secs(i * 3), true));
-        }
-        assert!(tracker.observe(t0 + Duration::from_secs(12), true));
-    }
-
-    #[test]
-    fn mismatch_alert_ignores_mixed_speech() {
-        let t0 = Instant::now();
-        let mut tracker = MismatchTracker::default();
-        let samples = [true, false, true, false, true, false, true, false];
-        let mut fired = false;
-        for (i, mismatched) in samples.iter().enumerate() {
-            fired |= tracker.observe(t0 + Duration::from_secs(i as u64 * 3), *mismatched);
-        }
-        assert!(!fired, "中英混杂时不该弹语言不匹配提示");
-    }
-
-    #[test]
-    fn mismatch_alert_needs_enough_segments() {
-        let t0 = Instant::now();
-        let mut tracker = MismatchTracker::default();
-        assert!(!tracker.observe(t0, true));
-        assert!(!tracker.observe(t0 + Duration::from_secs(10), true));
-    }
-
-    #[test]
-    fn mismatch_alert_forgets_old_segments() {
-        let t0 = Instant::now();
-        let mut tracker = MismatchTracker::default();
-        let mut fired = tracker.observe(t0, true);
-        fired |= tracker.observe(t0 + Duration::from_secs(30), true);
-        fired |= tracker.observe(t0 + Duration::from_secs(60), true);
-        assert!(!fired, "窗口外的旧段落不该累积成语言不匹配");
-    }
-
-    #[test]
     fn platform_unavailable_points_at_the_translation_settings_pane() {
         let err = translate_init_error(crate::translate::TranslateError::PlatformUnavailable(
-            "en → ja 语言包未安装".into(),
+            "en -> ja language pack not installed".into(),
         ));
         assert!(matches!(
             err,
@@ -1396,7 +1465,7 @@ mod tests {
                 ..
             }
         ));
-        assert!(err.to_string().contains("语言包未安装"));
+        assert!(err.to_string().contains("language pack not installed"));
     }
 
     #[test]

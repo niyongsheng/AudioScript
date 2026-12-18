@@ -285,7 +285,10 @@ pub fn bloom_begin(app: &AppHandle, margin: u32) -> Result<u32, String> {
         state.end_bloom();
         return Err(e.to_string());
     }
-    tracing::debug!(margin, "悬浮窗已为彩蛋花边扩展出生长区");
+    tracing::debug!(
+        margin,
+        "overlay expanded growth margin for easter egg bloom"
+    );
     Ok(margin)
 }
 
@@ -297,7 +300,7 @@ pub fn bloom_end(app: &AppHandle) -> Result<(), String> {
     let restored = set_geometry(app, &original);
     state.end_bloom();
     restored?;
-    tracing::debug!("悬浮窗已收尾彩蛋花边");
+    tracing::debug!("overlay finished easter egg bloom");
     Ok(())
 }
 
@@ -330,7 +333,7 @@ fn set_enable(app: &AppHandle, enable: bool) {
     let state = app.state::<OverlayState>();
     state.set_enable(enable);
     if let Err(e) = crate::prefs::update(app, |p| p.overlay.enable = enable) {
-        tracing::error!("悬浮窗可见性保存失败：{e}（重启后会回到上次落盘的状态）");
+        tracing::error!("failed to save overlay visibility: {e} (will revert to last persisted state after restart)");
     }
     crate::tray::sync_visibility(app, enable);
     broadcast(app, &state);
@@ -342,7 +345,7 @@ pub fn is_visible(app: &AppHandle) -> bool {
 
 fn broadcast_visibility(app: &AppHandle, visible: bool) {
     if let Err(e) = app.emit(EVENT_OVERLAY_VISIBILITY, visible) {
-        tracing::debug!("广播悬浮窗可见性失败（可能没有窗口在监听）：{e}");
+        tracing::debug!("failed to broadcast overlay visibility (no window listening): {e}");
     }
 }
 
@@ -376,7 +379,7 @@ fn apply_mode(app: &AppHandle, mode: OverlayMode) -> Result<(), String> {
 pub fn set_mode(app: &AppHandle, mode: OverlayMode) -> Result<OverlayMode, String> {
     apply_mode(app, mode)?;
     if let Err(e) = crate::prefs::update(app, |p| p.overlay.mode = mode) {
-        tracing::error!("悬浮窗交互模式保存失败：{e}（重启后会回到上次落盘的模式）");
+        tracing::error!("failed to save overlay interaction mode: {e} (will revert to last persisted mode after restart)");
     }
     crate::tray::sync_mode(app, mode);
     broadcast(app, &app.state::<OverlayState>());
@@ -399,7 +402,7 @@ pub fn set_config(app: &AppHandle, cfg: OverlayConfig) -> Result<OverlayConfig, 
     #[cfg(target_os = "macos")]
     if !cfg.always_on_top {
         tracing::warn!(
-            "always_on_top=false 在 macOS 上不被采纳：跨全屏置顶依赖强制的 NSScreenSaverWindowLevel"
+            "always_on_top=false is not honored on macOS: cross-fullscreen pinning requires the forced NSScreenSaverWindowLevel"
         );
     }
 
@@ -409,7 +412,7 @@ pub fn set_config(app: &AppHandle, cfg: OverlayConfig) -> Result<OverlayConfig, 
         fit_height_to_lines(app, &cfg);
     }
     if let Err(e) = crate::prefs::update(app, |p| p.overlay = cfg.clone()) {
-        tracing::error!("悬浮窗配置保存失败，本次调整不会被记住：{e}");
+        tracing::error!("failed to save overlay config; this change will not be remembered: {e}");
     }
     broadcast(app, &state);
     Ok(cfg)
@@ -427,7 +430,7 @@ fn fit_height_to_lines(app: &AppHandle, cfg: &OverlayConfig) {
         return;
     };
     let Some(g) = geometry(app) else {
-        tracing::warn!("读取悬浮窗尺寸失败，跳过按行数调整高度");
+        tracing::warn!("failed to read overlay size; skipping line-based height adjustment");
         return;
     };
 
@@ -460,7 +463,7 @@ fn fit_height_to_lines(app: &AppHandle, cfg: &OverlayConfig) {
         let y = g.position.y + g.size.height as i32 - height as i32;
         if let Err(e) = win.set_position(tauri::LogicalPosition::new(g.position.x as f64, y as f64))
         {
-            tracing::warn!("调整悬浮窗位置失败：{e}");
+            tracing::warn!("failed to reposition overlay: {e}");
         }
     }
     match win.set_size(tauri::LogicalSize::new(g.size.width as f64, height as f64)) {
@@ -468,15 +471,15 @@ fn fit_height_to_lines(app: &AppHandle, cfg: &OverlayConfig) {
             font_size = cfg.font_size,
             max_lines = cfg.max_lines,
             height,
-            "悬浮窗高度已按设置调整"
+            "overlay height adjusted to match settings"
         ),
-        Err(e) => tracing::warn!("按行数调整悬浮窗高度失败：{e}"),
+        Err(e) => tracing::warn!("failed to adjust overlay height for line count: {e}"),
     }
 }
 
 fn broadcast(app: &AppHandle, state: &OverlayState) {
     if let Err(e) = app.emit(EVENT_OVERLAY_STATE, state.config()) {
-        tracing::debug!("广播悬浮窗状态失败（可能没有窗口在监听）：{e}");
+        tracing::debug!("failed to broadcast overlay state (no window listening): {e}");
     }
 }
 
@@ -510,12 +513,12 @@ pub fn init(
         font_color = %applied.font_color,
         bg_color = %applied.bg_color,
         mode = applied.mode.as_str(),
-        "悬浮窗外观已应用"
+        "overlay appearance applied"
     );
 
     if applied.enable {
         if let Err(e) = frame.show(app) {
-            tracing::error!("悬浮窗启动显示失败：{e}（可在悬浮窗页手动显示）");
+            tracing::error!("failed to show overlay on startup: {e} (can be shown manually from the Overlay page)");
         }
     }
 
@@ -533,7 +536,9 @@ pub fn on_page_loaded(app: &AppHandle) {
     #[cfg(target_os = "macos")]
     {
         let Some(window) = app.get_webview_window(LABEL) else {
-            tracing::error!("page-load 回调里找不到悬浮窗，无法换类");
+            tracing::error!(
+                "overlay window not found in page-load callback; cannot reparent class"
+            );
             return;
         };
 
@@ -542,18 +547,18 @@ pub fn on_page_loaded(app: &AppHandle) {
         if let Err(e) =
             window.run_on_main_thread(move || match panel::convert(&window_for_convert) {
                 Ok(_) => {
-                    tracing::info!("悬浮窗已换类为 NSPanel（跨全屏的前提）");
+                    tracing::info!("overlay reparented to NSPanel (prerequisite for cross-fullscreen)");
                     if let Ok(frame) = Frame::get(&handle) {
                         apply_fullscreen_overlay(&handle, &frame);
                     }
                 }
                 Err(e) => tracing::error!(
-                    "悬浮窗换类失败：{e}\n\
-                 → 后果：其他应用全屏时悬浮窗不可见（看视频读字幕的主场景会失效）"
+                    "failed to reparent overlay to NSPanel: {e}\n\
+                 → consequence: overlay is invisible when other apps go fullscreen (the main video subtitle use case breaks)"
                 ),
             })
         {
-            tracing::error!("无法投递换类任务到主线程：{e}");
+            tracing::error!("failed to dispatch reparent task to main thread: {e}");
         }
     }
 
@@ -567,7 +572,7 @@ fn apply_fullscreen_overlay(app: &AppHandle, frame: &Frame) {
     #[cfg(target_os = "macos")]
     {
         let Frame::Panel(p) = frame else {
-            tracing::debug!("悬浮窗尚未换类，跳过全屏属性设置");
+            tracing::debug!("overlay not reparented yet; skipping fullscreen attributes");
             return;
         };
 
@@ -576,11 +581,11 @@ fn apply_fullscreen_overlay(app: &AppHandle, frame: &Frame) {
         if let Err(e) = app.run_on_main_thread(move || {
             native::macos::apply_overlay_panel_attributes(&panel);
             match debug_state(&handle) {
-                Ok(s) => tracing::info!(state = %s, "悬浮窗原生属性已应用"),
-                Err(e) => tracing::warn!("属性已设置但状态回读失败：{e}"),
+                Ok(s) => tracing::info!(state = %s, "overlay native attributes applied"),
+                Err(e) => tracing::warn!("attributes set but failed to read back state: {e}"),
             }
         }) {
-            tracing::error!("无法投递原生属性设置到主线程：{e}");
+            tracing::error!("failed to dispatch native attribute setup to main thread: {e}");
         }
     }
 

@@ -19,6 +19,7 @@ import {
   hotkeyFailures,
   type InputDevice,
   Language,
+  type LanguageAlert,
   type MacSpeechStatus,
   macSpeechStatus,
   type OverlayConfig,
@@ -82,8 +83,12 @@ interface Store {
   status: TaskStatus
   activeDevice: string | null
   audio: AudioStatus | null
-  languageMismatch: boolean
-  setLanguageMismatch: (v: boolean) => void
+  languageMismatch: LanguageAlert | null
+  setLanguageMismatch: (v: LanguageAlert | null) => void
+  echoRisk: boolean
+  setEchoRisk: (v: boolean) => void
+  savedPath: string | null
+  setSavedPath: (v: string | null) => void
 
   devices: InputDevice[]
   mixMicDevices: InputDevice[]
@@ -117,6 +122,9 @@ interface Store {
   mklEnabled: boolean
   setMklEnabled: (v: boolean) => void
 
+  debugDump: boolean
+  setDebugDump: (v: boolean) => void
+
   permissions: PermissionSnapshot | null
   refreshPermission: () => Promise<void>
   speechStatus: MacSpeechStatus | null
@@ -131,8 +139,9 @@ interface Store {
   errorSettingsPane: SystemSettingsPane | null
   setError: (e: string | null) => void
   pending: boolean
+  recordMode: boolean
 
-  toggleSession: () => Promise<void>
+  toggleSession: (options?: { recordAudio?: boolean }) => Promise<void>
   clearAll: () => Promise<void>
   setAudioSource: (v: AudioSourceKind) => void
   setDevice: (v: string) => void
@@ -191,7 +200,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<TaskStatus>(TaskStatus.Ready)
   const [activeDevice, setActiveDevice] = useState<string | null>(null)
   const [audio, setAudio] = useState<AudioStatus | null>(null)
-  const [languageMismatch, setLanguageMismatch] = useState(false)
+  const [languageMismatch, setLanguageMismatch] = useState<LanguageAlert | null>(null)
+  const [echoRisk, setEchoRisk] = useState(false)
+  const [savedPath, setSavedPath] = useState<string | null>(null)
 
   const [devices, setDevices] = useState<InputDevice[]>([])
   const [mixMicDevices, setMixMicDevices] = useState<InputDevice[]>([])
@@ -211,6 +222,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [onboardingDone, setOnboardingDone] = useState(false)
   const [analyticsEnabled, setAnalyticsEnabledState] = useState(true)
   const [mklEnabled, setMklEnabledState] = useState(true)
+  const [debugDump, setDebugDumpState] = useState(false)
   const [permissions, setPermissions] = useState<PermissionSnapshot | null>(null)
   const [speechStatus, setSpeechStatus] = useState<MacSpeechStatus | null>(null)
   const [systemAudioProbe, setSystemAudioProbe] = useState<SystemAudioProbe | null>(null)
@@ -226,6 +238,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setErrorState(message === null ? null : { message, settingsPane: null })
   }, [])
   const [pending, setPending] = useState(false)
+  const [recordMode, setRecordMode] = useState(false)
   const pendingRef = useRef(false)
 
   const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(null)
@@ -261,13 +274,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setStatus(s)
       if (s !== TaskStatus.Capturing) {
         setAudio(null)
-        setLanguageMismatch(false)
+        setLanguageMismatch(null)
+        setEchoRisk(false)
+        setRecordMode(false)
       }
     }).then(keep)
 
     on<AudioStatus>(EVENT.audio, setAudio).then(keep)
 
-    on<boolean>(EVENT.languageMismatch, setLanguageMismatch).then(keep)
+    on<LanguageAlert>(EVENT.languageMismatch, setLanguageMismatch).then(keep)
+
+    on<boolean>(EVENT.echoRisk, setEchoRisk).then(keep)
+
+    on<string>(EVENT.saved, setSavedPath).then(keep)
 
     on<OverlayConfig>(EVENT.overlayState, setOverlayCfg).then(keep)
 
@@ -296,6 +315,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setOnboardingDone(p.onboardingDone)
         setAnalyticsEnabledState(p.analyticsEnabled)
         setMklEnabledState(p.mklEnabled)
+        setDebugDumpState(p.debugDump ?? false)
         setTrackingEnabled(p.analyticsEnabled)
         if (p.deviceId) setDevice(p.deviceId)
         if (p.mixMicDeviceId) setMixMicDevice(p.mixMicDeviceId)
@@ -415,6 +435,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [patchPrefs],
   )
 
+  const setDebugDump = useCallback(
+    (next: boolean) => {
+      setDebugDumpState(next)
+      void patchPrefs({ debugDump: next })
+      track('setting_changed', { key: 'debug_dump', value: next ? 'on' : 'off' })
+    },
+    [patchPrefs],
+  )
+
   const devicesLoadingRef = useRef(false)
   const refreshDevices = useCallback(async () => {
     if (audioSource === AudioSourceKind.App) {
@@ -497,84 +526,94 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (audioSource === AudioSourceKind.App) void refreshProcesses()
   }, [prefsReady, audioSource, refreshDevices, refreshProcesses])
 
-  const toggleSession = useCallback(async () => {
-    if (pendingRef.current) return
-    pendingRef.current = true
-    setPending(true)
-    setError(null)
-    setPermissionError(null)
-    const starting = status !== TaskStatus.Capturing
-    try {
-      if (status === TaskStatus.Capturing) {
-        setStatus(await withTimeout(sessionStop(), STOP_TIMEOUT_MS, t('error.stopTimeout')))
-        setActiveDevice(null)
-      } else {
-        if (audioSource === AudioSourceKind.App && appTargets.length === 0) {
-          setError(t('audio.appRequired'))
-          return
+  const toggleSession = useCallback(
+    async (options?: { recordAudio?: boolean }) => {
+      if (pendingRef.current) return
+      pendingRef.current = true
+      setPending(true)
+      setError(null)
+      setPermissionError(null)
+      const starting = status !== TaskStatus.Capturing
+      try {
+        if (status === TaskStatus.Capturing) {
+          setStatus(await withTimeout(sessionStop(), STOP_TIMEOUT_MS, t('error.stopTimeout')))
+          setActiveDevice(null)
+          setRecordMode(false)
+        } else {
+          if (audioSource === AudioSourceKind.App && appTargets.length === 0) {
+            setError(t('audio.appRequired'))
+            return
+          }
+          setSavedPath(null)
+          setLanguageMismatch(null)
+          setEchoRisk(false)
+          const selection =
+            audioSource === AudioSourceKind.Mix
+              ? { mixMicDeviceId: mixMicDevice, mixSystemDeviceId: mixSystemDevice }
+              : {
+                  device,
+                  appTargets: audioSource === AudioSourceKind.App ? appTargets : [],
+                }
+          const recordAudio = options?.recordAudio ?? false
+          setStatus(
+            await withTimeout(
+              sessionStart(selection, translateEngine, sourceLang, targetLang, zhScript, audioSource, recordAudio),
+              START_TIMEOUT_MS,
+              t('error.startTimeout'),
+            ),
+          )
+          setRecordMode(recordAudio)
+          setActiveDevice((await sessionStatus()).device ?? null)
+          void refreshPermission()
         }
-        const selection =
-          audioSource === AudioSourceKind.Mix
-            ? { mixMicDeviceId: mixMicDevice, mixSystemDeviceId: mixSystemDevice }
-            : {
-                device,
-                appTargets: audioSource === AudioSourceKind.App ? appTargets : [],
-              }
-        setStatus(
-          await withTimeout(
-            sessionStart(selection, translateEngine, sourceLang, targetLang, zhScript, audioSource),
-            START_TIMEOUT_MS,
-            t('error.startTimeout'),
-          ),
-        )
-        setActiveDevice((await sessionStatus()).device ?? null)
-        void refreshPermission()
+      } catch (e) {
+        const denied = permissionOf(e)
+        const settings = settingsOf(e)
+        if (starting) {
+          track('session_start_failed', {
+            origin: 'ui',
+            audio_source: audioSource,
+            translate_engine: translateEngine,
+            asr_engine: asrEngine,
+            error_kind: denied ? 'permission' : settings ? 'settings' : typeof e === 'string' ? 'timeout' : 'failed',
+            permission_kind: denied?.permission ?? 'none',
+            settings_pane: settings?.pane ?? 'none',
+          })
+        }
+        if (denied) {
+          setPermissionError(denied)
+          void refreshPermission()
+        } else {
+          setErrorState({ message: formatCmdError(e), settingsPane: settings?.pane ?? null })
+        }
+        sessionStatus()
+          .then((i) => setStatus(i.status))
+          .catch(() => {})
+      } finally {
+        pendingRef.current = false
+        setPending(false)
       }
-    } catch (e) {
-      const denied = permissionOf(e)
-      const settings = settingsOf(e)
-      if (starting) {
-        track('session_start_failed', {
-          origin: 'ui',
-          audio_source: audioSource,
-          translate_engine: translateEngine,
-          asr_engine: asrEngine,
-          error_kind: denied ? 'permission' : settings ? 'settings' : typeof e === 'string' ? 'timeout' : 'failed',
-          permission_kind: denied?.permission ?? 'none',
-          settings_pane: settings?.pane ?? 'none',
-        })
-      }
-      if (denied) {
-        setPermissionError(denied)
-        void refreshPermission()
-      } else {
-        setErrorState({ message: formatCmdError(e), settingsPane: settings?.pane ?? null })
-      }
-      sessionStatus()
-        .then((i) => setStatus(i.status))
-        .catch(() => {})
-    } finally {
-      pendingRef.current = false
-      setPending(false)
-    }
-  }, [
-    status,
-    device,
-    mixMicDevice,
-    mixSystemDevice,
-    appTargets,
-    translateEngine,
-    asrEngine,
-    sourceLang,
-    targetLang,
-    zhScript,
-    audioSource,
-    refreshPermission,
-    setError,
-  ])
+    },
+    [
+      status,
+      device,
+      mixMicDevice,
+      mixSystemDevice,
+      appTargets,
+      translateEngine,
+      asrEngine,
+      sourceLang,
+      targetLang,
+      zhScript,
+      audioSource,
+      refreshPermission,
+      setError,
+    ],
+  )
 
   const clearAll = useCallback(async () => {
     await sessionClear()
+    setSavedPath(null)
   }, [])
 
   const updateOverlay = useCallback(
@@ -815,6 +854,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       audio,
       languageMismatch,
       setLanguageMismatch,
+      echoRisk,
+      setEchoRisk,
+      savedPath,
+      setSavedPath,
       devices,
       mixMicDevices,
       mixSystemDevices,
@@ -832,6 +875,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setAnalyticsEnabled,
       mklEnabled,
       setMklEnabled,
+      debugDump,
+      setDebugDump,
       permissions,
       refreshPermission,
       speechStatus,
@@ -845,6 +890,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       errorSettingsPane,
       setError,
       pending,
+      recordMode,
       toggleSession,
       clearAll,
       setAudioSource: changeAudioSource,
@@ -894,6 +940,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       activeDevice,
       audio,
       languageMismatch,
+      echoRisk,
+      savedPath,
       devices,
       mixMicDevices,
       mixSystemDevices,
@@ -911,6 +959,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setAnalyticsEnabled,
       mklEnabled,
       setMklEnabled,
+      debugDump,
+      setDebugDump,
       permissions,
       refreshPermission,
       speechStatus,
@@ -922,6 +972,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       errorSettingsPane,
       setError,
       pending,
+      recordMode,
       toggleSession,
       clearAll,
       changeAudioSource,

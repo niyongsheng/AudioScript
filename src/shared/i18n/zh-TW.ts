@@ -431,7 +431,6 @@ export const zhTW: Partial<Messages> = {
   'about.sponsorDescription': '如果 AudioScript 幫到了你，歡迎在愛發電支持後續開發。',
   'about.afdian': '愛發電',
   'about.licensesGroup': '開源授權',
-  'about.modelsLicenses': '模型與授權',
   'about.licenseFooter':
     '本專案把 OPUS-MT 權重轉換為 CTranslate2 int8，並把 SentencePiece 詞表轉換為 tokenizer JSON；未變更訓練資料。',
   'about.modelLicense': '模型授權',

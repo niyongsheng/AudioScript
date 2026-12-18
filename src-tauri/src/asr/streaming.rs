@@ -185,36 +185,85 @@ impl StreamingAdapter {
     }
 }
 
+fn build_recognizer(
+    cfg: &AsrConfig,
+    entry: &'static CatalogEntry,
+) -> Result<OnlineRecognizer, AsrError> {
+    let dir = cfg
+        .model_dir
+        .as_ref()
+        .ok_or_else(|| AsrError::InvalidConfig(tr(Key::AsrModelDirNotSet).into()))?;
+    let files = discover_model_files(Path::new(dir), entry)?;
+
+    let mut config = OnlineRecognizerConfig::default();
+
+    config.model_config.transducer.encoder = Some(files.encoder.to_string_lossy().into_owned());
+    config.model_config.transducer.decoder = Some(files.decoder.to_string_lossy().into_owned());
+    config.model_config.transducer.joiner = Some(files.joiner.to_string_lossy().into_owned());
+    config.model_config.tokens = Some(files.tokens.to_string_lossy().into_owned());
+    config.model_config.provider = Some("cpu".into());
+
+    config.decoding_method = Some("greedy_search".to_string());
+
+    let (rule1, rule2, rule3) = cfg.endpoint.to_recognizer_rules();
+    config.enable_endpoint = true;
+    config.rule1_min_trailing_silence = rule1;
+    config.rule2_min_trailing_silence = rule2;
+    config.rule3_min_utterance_length = rule3;
+
+    OnlineRecognizer::create(&config).ok_or_else(|| {
+        AsrError::ModelLoad(tf(
+            Key::AsrRecognizerNone,
+            &[&Path::new(dir).display().to_string()],
+        ))
+    })
+}
+
+pub struct StreamingSliceDecoder {
+    recognizer: OnlineRecognizer,
+    stream_language: bool,
+    source_lang: String,
+}
+
+impl StreamingSliceDecoder {
+    pub fn new(cfg: &AsrConfig, entry: &'static CatalogEntry) -> Result<Self, AsrError> {
+        let recognizer = build_recognizer(cfg, entry)?;
+        let stream_language = entry
+            .required
+            .asr
+            .as_ref()
+            .is_some_and(|asr| asr.stream_language);
+        Ok(Self {
+            recognizer,
+            stream_language,
+            source_lang: crate::config::base_lang(&cfg.source_lang).to_owned(),
+        })
+    }
+
+    pub fn transcribe(&self, samples: &[f32]) -> Result<String, AsrError> {
+        let stream = self.recognizer.create_stream();
+        if self.stream_language {
+            stream.set_option("language", &self.source_lang);
+        }
+        stream.accept_waveform(TARGET_SAMPLE_RATE as i32, samples);
+        let tail_len = (TARGET_SAMPLE_RATE as f32 * TAIL_SILENCE_SECONDS) as usize;
+        let tail = vec![0.0f32; tail_len];
+        stream.accept_waveform(TARGET_SAMPLE_RATE as i32, &tail);
+        stream.input_finished();
+        while self.recognizer.is_ready(&stream) {
+            self.recognizer.decode(&stream);
+        }
+        Ok(self
+            .recognizer
+            .get_result(&stream)
+            .map(|result| result.text)
+            .unwrap_or_default())
+    }
+}
+
 impl AsrEngine for StreamingAdapter {
     fn init(&mut self, cfg: &AsrConfig) -> Result<(), AsrError> {
-        let dir = cfg
-            .model_dir
-            .as_ref()
-            .ok_or_else(|| AsrError::InvalidConfig(tr(Key::AsrModelDirNotSet).into()))?;
-        let files = discover_model_files(Path::new(dir), self.entry)?;
-
-        let mut config = OnlineRecognizerConfig::default();
-
-        config.model_config.transducer.encoder = Some(files.encoder.to_string_lossy().into_owned());
-        config.model_config.transducer.decoder = Some(files.decoder.to_string_lossy().into_owned());
-        config.model_config.transducer.joiner = Some(files.joiner.to_string_lossy().into_owned());
-        config.model_config.tokens = Some(files.tokens.to_string_lossy().into_owned());
-        config.model_config.provider = Some("cpu".into());
-
-        config.decoding_method = Some("greedy_search".to_string());
-
-        let (rule1, rule2, rule3) = cfg.endpoint.to_recognizer_rules();
-        config.enable_endpoint = true;
-        config.rule1_min_trailing_silence = rule1;
-        config.rule2_min_trailing_silence = rule2;
-        config.rule3_min_utterance_length = rule3;
-
-        let recognizer = OnlineRecognizer::create(&config).ok_or_else(|| {
-            AsrError::ModelLoad(tf(
-                Key::AsrRecognizerNone,
-                &[&Path::new(dir).display().to_string()],
-            ))
-        })?;
+        let recognizer = build_recognizer(cfg, self.entry)?;
 
         let stream = recognizer.create_stream();
         if self

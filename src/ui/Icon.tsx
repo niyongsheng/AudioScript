@@ -5,9 +5,11 @@ import {
   ArrowRightIcon,
   ArrowTopRightOnSquareIcon,
   ArrowUturnLeftIcon,
+  BookOpenIcon,
   CheckIcon,
   ChevronDownIcon,
   ChevronRightIcon,
+  CodeBracketIcon,
   Cog6ToothIcon,
   CpuChipIcon,
   EnvelopeIcon,
@@ -21,9 +23,12 @@ import {
   LanguageIcon,
   LockClosedIcon,
   LockOpenIcon,
+  MagnifyingGlassIcon,
   MicrophoneIcon,
   PaintBrushIcon,
+  PencilSquareIcon,
   PlayIcon,
+  PlusIcon,
   ShieldCheckIcon,
   SparklesIcon,
   SpeakerWaveIcon,
@@ -31,6 +36,7 @@ import {
   StopIcon,
   SwatchIcon,
   TrashIcon,
+  UserGroupIcon,
   WindowIcon,
   XMarkIcon,
 } from '@heroicons/react/24/outline'
@@ -39,6 +45,10 @@ import type { ComponentType, SVGProps } from 'react'
 export type IconName =
   | 'waveform'
   | 'speaker'
+  | 'voices'
+  | 'edit'
+  | 'book'
+  | 'code'
   | 'overlay'
   | 'translate'
   | 'chip'
@@ -73,6 +83,8 @@ export type IconName =
   | 'arrowRight'
   | 'chevron'
   | 'chevronDown'
+  | 'search'
+  | 'plus'
 
 type IconComponent = ComponentType<SVGProps<SVGSVGElement>>
 
@@ -105,6 +117,10 @@ function GitHubGlyph(props: SVGProps<SVGSVGElement>) {
 const ICONS: Record<IconName, IconComponent> = {
   waveform: MicrophoneIcon,
   speaker: SpeakerWaveIcon,
+  voices: UserGroupIcon,
+  edit: PencilSquareIcon,
+  book: BookOpenIcon,
+  code: CodeBracketIcon,
   overlay: WindowIcon,
   translate: LanguageIcon,
   chip: CpuChipIcon,
@@ -139,6 +155,8 @@ const ICONS: Record<IconName, IconComponent> = {
   arrowRight: ArrowRightIcon,
   chevron: ChevronRightIcon,
   chevronDown: ChevronDownIcon,
+  search: MagnifyingGlassIcon,
+  plus: PlusIcon,
 }
 
 interface Props {

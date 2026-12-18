@@ -68,6 +68,9 @@ impl<'a> ExtractSpec<'a> {
         if let Some(mt) = &entry.required.mt {
             allowed.extend(mt.files.iter().map(String::as_str));
         }
+        if let Some(diarization) = &entry.required.diarization {
+            allowed.extend(diarization.files.iter().map(String::as_str));
+        }
         Ok(Self {
             format: archive.format,
             roots: entry.archive_roots(),
@@ -111,10 +114,44 @@ pub fn extract_archive(
     staging: &Path,
     cancel: &AtomicBool,
 ) -> Result<(), ModelError> {
+    if spec.format == ArchiveFormat::Raw {
+        let name = spec
+            .allowed
+            .first()
+            .copied()
+            .ok_or_else(|| ModelError::Extract("raw archive has no target filename".into()))?;
+        let rel = safe_rel_path(name).ok_or_else(|| ModelError::UnsafeArchive(name.to_owned()))?;
+        let metadata = std::fs::metadata(archive)?;
+        if spec.max_bytes > 0 && metadata.len() > spec.max_bytes {
+            return Err(ModelError::UnsafeArchive(tf(
+                Key::ModelTooLarge,
+                &[&spec.max_bytes.to_string()],
+            )));
+        }
+        let mut input = File::open(archive)?;
+        let dest = staging.join(rel);
+        if let Some(parent) = dest.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        let mut out = File::create(&dest)?;
+        let mut buffer = [0u8; IO_CHUNK];
+        loop {
+            if cancel.load(Ordering::SeqCst) {
+                return Err(ModelError::Cancelled);
+            }
+            let read = input.read(&mut buffer)?;
+            if read == 0 {
+                break;
+            }
+            out.write_all(&buffer[..read])?;
+        }
+        return Ok(());
+    }
     let file = File::open(archive)?;
     let reader: Box<dyn Read> = match spec.format {
         ArchiveFormat::TarGz => Box::new(flate2::read::GzDecoder::new(file)),
         ArchiveFormat::TarBz2 => Box::new(bzip2::read::BzDecoder::new(file)),
+        ArchiveFormat::Raw => unreachable!(),
     };
     let mut tar = tar::Archive::new(reader);
     let mut total = 0u64;
@@ -397,5 +434,28 @@ mod tests {
         let e = extract_archive(&archive, &s, &out, &cancel).unwrap_err();
         assert!(matches!(e, ModelError::UnsafeArchive(_)), "{e}");
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn extracts_raw_file_to_declared_name() {
+        let dir = std::env::temp_dir().join(format!("extract-raw-{}", uuid::Uuid::new_v4()));
+        let staging = dir.join("staging");
+        std::fs::create_dir_all(&staging).unwrap();
+        let source = dir.join("downloaded.part");
+        std::fs::write(&source, b"onnx-bytes").unwrap();
+        let spec = ExtractSpec {
+            format: ArchiveFormat::Raw,
+            roots: Vec::new(),
+            prune: PruneProfile::Off,
+            allowed: vec!["embedding.onnx"],
+            max_bytes: 1024,
+        };
+        let cancel = AtomicBool::new(false);
+        extract_archive(&source, &spec, &staging, &cancel).unwrap();
+        assert_eq!(
+            std::fs::read(staging.join("embedding.onnx")).unwrap(),
+            b"onnx-bytes"
+        );
+        std::fs::remove_dir_all(dir).ok();
     }
 }

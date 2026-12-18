@@ -26,7 +26,7 @@ pub fn log_startup(prefs: &Preferences) {
         system_locale = %system_locale,
         ui_locale = crate::i18n::locale().as_str(),
         debug = cfg!(debug_assertions),
-        "运行环境"
+        "runtime environment"
     );
 
     tracing::info!(
@@ -45,7 +45,7 @@ pub fn log_startup(prefs: &Preferences) {
         analytics_enabled = prefs.analytics_enabled,
         analytics_tier = crate::telemetry::ANALYTICS_TIER.as_str(),
         mkl_enabled = prefs.mkl_enabled,
-        "当前配置"
+        "current configuration"
     );
 }
 
@@ -310,9 +310,9 @@ mod tests {
 
         let out = String::from_utf8(capture.0.lock().unwrap_or_else(|e| e.into_inner()).clone())
             .unwrap_or_default();
-        assert!(out.contains("运行环境"), "{out}");
+        assert!(out.contains("runtime environment"), "{out}");
         assert!(out.contains(env!("CARGO_PKG_VERSION")), "{out}");
-        assert!(out.contains("当前配置"), "{out}");
+        assert!(out.contains("current configuration"), "{out}");
         assert!(out.contains("asr_model_tier"), "{out}");
     }
 }

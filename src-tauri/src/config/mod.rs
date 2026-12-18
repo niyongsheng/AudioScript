@@ -207,6 +207,7 @@ pub struct OverlayConfig {
     pub font_color: String,
     pub bg_color: String,
     pub max_lines: u16,
+    pub show_speaker: bool,
     pub glow: bool,
     pub glow_speed: u8,
     pub glow_width: u8,
@@ -253,6 +254,7 @@ impl Default for OverlayConfig {
             font_color: "#ffffff".into(),
             bg_color: "#101018".into(),
             max_lines: 6,
+            show_speaker: false,
             glow: false,
             glow_speed: 0,
             glow_width: 2,
@@ -582,6 +584,7 @@ pub struct Preferences {
     pub models_dir: Option<String>,
     pub analytics_enabled: bool,
     pub mkl_enabled: bool,
+    pub debug_dump: bool,
 }
 
 impl Default for Preferences {
@@ -610,6 +613,7 @@ impl Default for Preferences {
             models_dir: None,
             analytics_enabled: true,
             mkl_enabled: true,
+            debug_dump: false,
         }
     }
 }
@@ -636,6 +640,7 @@ pub struct PrefsPatch {
     pub asr_model_tier: Option<AsrModelTier>,
     pub analytics_enabled: Option<bool>,
     pub mkl_enabled: Option<bool>,
+    pub debug_dump: Option<bool>,
 }
 
 impl PrefsPatch {
@@ -729,6 +734,9 @@ impl PrefsPatch {
         }
         if let Some(v) = self.mkl_enabled {
             p.mkl_enabled = v;
+        }
+        if let Some(v) = self.debug_dump {
+            p.debug_dump = v;
         }
     }
 }
@@ -1543,6 +1551,7 @@ mod tests {
         assert!(!c.glow, "彩色边框默认关");
         assert_eq!(c.glow_speed, 0, "流光速度默认 0：静止");
         assert_eq!(c.glow_width, 2, "边框宽度默认 2px");
+        assert!(!c.show_speaker, "悬浮窗说话人显示默认关");
     }
 
     #[test]

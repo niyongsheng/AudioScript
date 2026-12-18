@@ -139,7 +139,7 @@ fn drop_running(running: Vec<Running>) {
     }
     let count = running.len();
     drop(running);
-    tracing::info!(count, "音频预览已停止");
+    tracing::info!(count, "audio preview stopped");
 }
 
 pub fn start(app: &AppHandle, targets: &[Target]) -> Result<(), MonitorError> {
@@ -173,7 +173,7 @@ pub fn suspend(app: &AppHandle) {
 
 pub fn resume(app: &AppHandle) {
     if let Err(e) = reconcile(app) {
-        tracing::warn!("恢复音频预览失败：{e}");
+        tracing::warn!("failed to resume audio preview: {e}");
     }
 }
 
@@ -260,7 +260,7 @@ fn reconcile(app: &AppHandle) -> Result<(), MonitorError> {
                     rms,
                 };
                 if let Err(e) = level_app.emit(EVENT_DEVICE_LEVEL, level) {
-                    tracing::debug!("广播预览电平失败（可能没有窗口在监听）：{e}");
+                    tracing::debug!("failed to broadcast preview level (no window listening): {e}");
                 }
             }
         });
@@ -272,7 +272,7 @@ fn reconcile(app: &AppHandle) -> Result<(), MonitorError> {
                         source = target.source.as_str(),
                         requested = ?capture.fell_back_from(),
                         device = %capture.device_name(),
-                        "预览设备已不可用，已回退到系统默认设备"
+                        "preview device unavailable; fell back to system default"
                     );
                 }
                 let mut inner = monitor.inner.lock().expect("monitor mutex poisoned");
@@ -283,9 +283,9 @@ fn reconcile(app: &AppHandle) -> Result<(), MonitorError> {
                 if accepted {
                     tracing::info!(
                         source = target.source.as_str(),
-                        device = target.device.as_deref().unwrap_or("(系统默认)"),
+                        device = target.device.as_deref().unwrap_or("(system default)"),
                         apps = %app_names(&target.apps),
-                        "音频预览已启动"
+                        "audio preview started"
                     );
                     inner.running.push(Running { target, capture });
                 }
@@ -293,9 +293,9 @@ fn reconcile(app: &AppHandle) -> Result<(), MonitorError> {
             Err(e) => {
                 tracing::warn!(
                     source = target.source.as_str(),
-                    device = target.device.as_deref().unwrap_or("(系统默认)"),
+                    device = target.device.as_deref().unwrap_or("(system default)"),
                     apps = %app_names(&target.apps),
-                    "启动音频预览失败：{e}"
+                    "failed to start audio preview: {e}"
                 );
                 failures.push(e);
             }

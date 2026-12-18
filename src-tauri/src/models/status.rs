@@ -98,6 +98,7 @@ impl ModelJobStatus {
 pub struct ModelsList {
     pub asr: Vec<ModelStatus>,
     pub mt: Vec<ModelStatus>,
+    pub diarization: Vec<ModelStatus>,
     pub job: Option<ModelJobStatus>,
     pub user_root: Option<String>,
     pub user_root_custom: bool,
@@ -108,6 +109,7 @@ pub fn inspect(app: &AppHandle) -> ModelsList {
     let roots = crate::paths::search_roots(app);
     let mut asr = Vec::new();
     let mut mt = Vec::new();
+    let mut diarization = Vec::new();
 
     for entry in &catalog::catalog().models {
         let status = match entry.kind {
@@ -119,14 +121,16 @@ pub fn inspect(app: &AppHandle) -> ModelsList {
                 let selected = MtModelTier::parse(&entry.tier) == Some(prefs.mt_model_tier);
                 inspect_mt(&roots, entry, selected)
             }
+            ModelKind::Diarization => inspect_diarization(&roots, entry),
         };
         match entry.kind {
             ModelKind::Asr => asr.push(status),
             ModelKind::Mt => mt.push(status),
+            ModelKind::Diarization => diarization.push(status),
         }
     }
 
-    for models in [&mut asr, &mut mt] {
+    for models in [&mut asr, &mut mt, &mut diarization] {
         models.sort_by_key(|m| (!m.bundled, m.installed_bytes));
     }
 
@@ -137,6 +141,7 @@ pub fn inspect(app: &AppHandle) -> ModelsList {
     ModelsList {
         asr,
         mt,
+        diarization,
         job,
         user_root: roots.user.map(|p| p.display().to_string()),
         user_root_custom: prefs.models_dir.is_some(),
@@ -236,6 +241,28 @@ fn inspect_mt(
         out.path = expected_path(roots, entry);
     }
 
+    out
+}
+
+fn inspect_diarization(
+    roots: &crate::paths::ModelSearchRoots,
+    entry: &CatalogEntry,
+) -> ModelStatus {
+    let mut out = base_status(entry, false);
+    if let Ok(resolved) = crate::paths::locate_diarization(roots, entry) {
+        out.installed = true;
+        out.path = Some(resolved.path.display().to_string());
+        out.via = Some(resolved.via.as_str().to_string());
+        match crate::paths::missing_diarization_files(&resolved.path, entry) {
+            Ok(missing) => {
+                out.complete = missing.is_empty();
+                out.missing = missing;
+            }
+            Err(e) => out.missing = vec![e],
+        }
+    } else {
+        out.path = expected_path(roots, entry);
+    }
     out
 }
 

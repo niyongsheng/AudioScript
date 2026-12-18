@@ -124,7 +124,7 @@ pub fn probe_system_audio(app: &AppHandle) -> SystemAudioProbe {
                 let prompt_swallowed_the_window =
                     p.samples == 0 && attempts < 2 && audio_capture_promptable();
                 if prompt_swallowed_the_window {
-                    tracing::info!("首次创建 tap 可能刚触发系统授权弹窗，重测一次");
+                    tracing::info!("first tap creation may have just triggered the system permission prompt; probing again");
                     continue;
                 }
                 break p;
@@ -161,7 +161,7 @@ fn emit_level(app: &AppHandle, chunk: &[f32]) {
     }
     let mean_sq = chunk.iter().map(|s| (*s as f64) * (*s as f64)).sum::<f64>() / chunk.len() as f64;
     if let Err(e) = app.emit(crate::session::EVENT_LEVEL, mean_sq.sqrt()) {
-        tracing::debug!("广播检测电平失败（可能没有窗口在监听）：{e}");
+        tracing::debug!("failed to broadcast probe level (no window listening): {e}");
     }
 }
 

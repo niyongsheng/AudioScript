@@ -61,6 +61,15 @@ pub fn default_user_models_root(app: &AppHandle) -> Option<PathBuf> {
         .map(|dir| simplify(dir.join("models")))
 }
 
+pub fn library(app: &AppHandle) -> Option<crate::library::Library> {
+    let home = app.path().home_dir().ok()?;
+    let data_dir = app.path().app_local_data_dir().ok()?;
+    Some(crate::library::Library::new(
+        simplify(crate::library::default_library_folder(&home)),
+        simplify(data_dir),
+    ))
+}
+
 pub fn custom_models_root(app: &AppHandle) -> Option<PathBuf> {
     crate::prefs::load(app)
         .models_dir
@@ -301,6 +310,34 @@ pub fn locate_mt_root(
     )
 }
 
+pub fn locate_diarization(
+    roots: &ModelSearchRoots,
+    entry: &CatalogEntry,
+) -> Result<ResolvedModelDir, String> {
+    let remedy = tf(Key::PathOptionalRemedyDiarization, &[ENV_MODEL_DIR]);
+    locate(
+        roots,
+        false,
+        entry.installed_dir(),
+        tf(Key::PathDiarizationLabel, &[&entry.localized_title()]),
+        remedy,
+    )
+}
+
+pub fn missing_diarization_files(dir: &Path, entry: &CatalogEntry) -> Result<Vec<String>, String> {
+    let req = entry
+        .required
+        .diarization
+        .as_ref()
+        .ok_or_else(|| tf(Key::PathCatalogDiarization, &[&entry.id]))?;
+    Ok(req
+        .files
+        .iter()
+        .filter(|file| !dir.join(file.as_str()).is_file())
+        .cloned()
+        .collect())
+}
+
 pub(crate) fn file_names(dir: &Path) -> Result<Vec<String>, String> {
     let entries = std::fs::read_dir(dir).map_err(|e| {
         tf(
@@ -342,7 +379,7 @@ pub fn missing_asr_files(dir: &Path, entry: &CatalogEntry) -> Result<Vec<String>
                 ("joiner", req.joiner.as_deref()),
             ] {
                 let Some(precision) = precision else {
-                    missing.push(format!("{prefix}*.onnx（未配置）"));
+                    missing.push(format!("{prefix}*.onnx (not configured)"));
                     continue;
                 };
                 if !names
@@ -362,13 +399,13 @@ pub fn missing_asr_files(dir: &Path, entry: &CatalogEntry) -> Result<Vec<String>
                 match value {
                     Some(file) if dir.join(file).is_file() => {}
                     Some(file) => missing.push(file.to_owned()),
-                    None => missing.push(format!("{label}（未配置）")),
+                    None => missing.push(format!("{label} (not configured)")),
                 }
             }
             match req.tokenizer_dir.as_deref() {
                 Some(tok) if dir.join(tok).is_dir() => {}
                 Some(tok) => missing.push(format!("{tok}/")),
-                None => missing.push("tokenizer/（未配置）".into()),
+                None => missing.push("tokenizer/ (not configured)".into()),
             }
         }
     }
@@ -446,12 +483,12 @@ pub fn log_startup_selfcheck(app: &AppHandle) {
                 tier = prefs.asr_model_tier.as_str(),
                 via = resolved.via.as_str(),
                 path = %resolved.path.display(),
-                "ASR 模型目录已解析"
+                "ASR model directory resolved"
             );
             match missing_asr_files(&resolved.path, catalog::asr_entry(prefs.asr_model_tier)) {
                 Ok(missing) if missing.is_empty() => {}
                 Ok(missing) => tracing::error!(
-                    "ASR 模型文件不完整，缺少：{}\n→ 打开「模型」页重新下载，或切换回内置模型",
+                    "ASR model files are incomplete; missing: {}\n→ open the Models page to download again, or switch back to the built-in model",
                     missing.join(", ")
                 ),
                 Err(e) => tracing::error!("{e}"),
@@ -467,17 +504,17 @@ pub fn log_startup_selfcheck(app: &AppHandle) {
                 via = resolved.via.as_str(),
                 path = %resolved.path.display(),
                 model = %mt_entry.id,
-                "翻译模型目录已解析"
+                "translation model directory resolved"
             );
             match missing_mt_files(&resolved.path, mt_entry) {
                 Ok(missing) if missing.is_empty() => {}
                 Ok(missing) => tracing::error!(
-                    "翻译模型文件不完整，缺少：{}\n→ {}",
+                    "translation model files are incomplete; missing: {}\n→ {}",
                     missing.join(", "),
                     if mt_entry.bundled {
-                        "内置翻译模型缺失，请重新安装应用"
+                        "the bundled translation model is missing; reinstall the app"
                     } else {
-                        "请在「模型」页重新下载该模型"
+                        "download the model again on the Models page"
                     }
                 ),
                 Err(e) => tracing::error!("{e}"),

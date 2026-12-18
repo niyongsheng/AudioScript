@@ -151,14 +151,14 @@ impl Translator for NllbTranslator {
 
         let tok = NllbTokenizer::load(&dir, source_code)?;
         let engine = ct2rs::Translator::with_tokenizer(&dir, tok, &config)
-            .map_err(|e| TranslateError::ModelLoad(format!("{}：{e}", dir.display())))?;
+            .map_err(|e| TranslateError::ModelLoad(format!("{}: {e}", dir.display())))?;
 
         self.engine = Some(engine);
         self.target_code = target_code;
         self.zh_script = cfg.zh_script;
 
         if let Err(e) = self.translate(warm_text(&cfg.source_lang)) {
-            tracing::warn!("NLLB 预热返回异常（忽略）：{e}");
+            tracing::warn!("NLLB warmup returned an error (ignored): {e}");
         }
 
         Ok(())

@@ -3,9 +3,13 @@ pub mod audio;
 pub mod commands;
 pub mod config;
 pub mod cpu;
+pub mod diarization;
 pub mod env_info;
 pub mod error;
+pub mod glossary;
 pub mod i18n;
+pub mod language_guard;
+pub mod library;
 pub mod lifecycle;
 pub mod log;
 pub mod models;
@@ -13,14 +17,20 @@ pub mod monitor;
 pub mod overlay;
 pub mod paths;
 pub mod permission;
+pub mod postprocess;
+pub mod power;
 pub mod prefs;
 pub mod session;
+pub mod session_core;
+pub mod session_recorder;
 pub mod shortcut;
+pub mod speaker;
 pub mod telemetry;
 pub mod transcript;
 pub mod translate;
 pub mod tray;
 pub mod update;
+pub mod voiceprint;
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -45,7 +55,7 @@ pub fn apply_language(app: &AppHandle, language: config::Language) {
     update_window_titles(app);
     tray::relocalize(app);
     if let Err(e) = app.emit(EVENT_LOCALE, locale.as_str()) {
-        tracing::warn!("广播界面语言失败：{e}");
+        tracing::warn!("failed to broadcast UI language: {e}");
     }
 }
 
@@ -78,12 +88,12 @@ fn spawn_main_thread_watchdog(app: &AppHandle) {
                 let gap = now.saturating_sub(MAIN_TICK_MS.load(Ordering::Relaxed));
                 if gap >= 5000 && now.saturating_sub(last_warn) >= 10_000 {
                     last_warn = now;
-                    tracing::warn!(gap_ms = gap, "主线程超过 {}ms 未处理任务", gap);
+                    tracing::warn!(gap_ms = gap, "main thread unresponsive for {}ms", gap);
                 }
             }
         });
     if let Err(e) = spawned {
-        tracing::warn!("主线程看门狗启动失败：{e}");
+        tracing::warn!("failed to start main-thread watchdog: {e}");
     }
 }
 
@@ -94,7 +104,7 @@ pub fn run() {
     let mut builder = tauri::Builder::default();
 
     builder = builder.plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
-        tracing::info!("检测到第二次启动，唤回已有实例");
+        tracing::info!("second launch detected; focusing the existing instance");
         lifecycle::show_main(app);
     }));
 
@@ -145,6 +155,18 @@ pub fn run() {
             if let Err(e) = session::init_translate_worker() {
                 tracing::error!("{e}");
             }
+            if let Err(e) = session_recorder::init_worker() {
+                tracing::error!("{e}");
+            }
+            if let Err(e) = postprocess::init_worker(&handle) {
+                tracing::error!("{e}");
+            }
+            if let Err(e) = speaker::init_worker() {
+                tracing::error!("{e}");
+            }
+            if let Err(e) = power::init() {
+                tracing::error!("{e}");
+            }
             if let Err(e) = crate::asr::offline::init_worker() {
                 tracing::error!("{e}");
             }
@@ -162,7 +184,7 @@ pub fn run() {
                     models::install::cleanup_stale(&cleanup_handle);
                 })
             {
-                tracing::warn!("无法启动模型临时目录清理线程：{e}");
+                tracing::warn!("failed to start model temp-dir cleanup thread: {e}");
             }
 
             let saved_prefs = prefs::load(&handle);
@@ -170,6 +192,17 @@ pub fn run() {
             i18n::set_locale(i18n::Locale::from_language(saved_prefs.language));
             update_window_titles(&handle);
             env_info::log_startup(&saved_prefs);
+            if let Some(library) = paths::library(&handle) {
+                let stats = library.reconcile();
+                if stats.moved > 0 || stats.removed > 0 {
+                    tracing::info!(
+                        moved = stats.moved,
+                        removed = stats.removed,
+                        "transcript library reconciled"
+                    );
+                }
+                library.cleanup_stale_in_progress();
+            }
             telemetry::track_at(
                 &handle,
                 telemetry::Detail::Launch,
@@ -186,15 +219,15 @@ pub fn run() {
                 })),
             );
             if let Err(e) = overlay::init(&handle, saved_prefs.overlay, saved_prefs.overlay_geometry) {
-                tracing::error!("悬浮窗初始化失败：{e}");
+                tracing::error!("overlay initialization failed: {e}");
             }
 
             if let Err(e) = tray::init(&handle) {
-                tracing::error!("托盘初始化失败：{e}");
+                tracing::error!("tray initialization failed: {e}");
             }
 
             if let Err(e) = shortcut::init(&handle) {
-                tracing::error!("全局热键初始化失败：{e}");
+                tracing::error!("global hotkey initialization failed: {e}");
             }
 
             lifecycle::show_main(&handle);
@@ -211,7 +244,7 @@ pub fn run() {
                     }
                 });
 
-                tracing::info!("AUDIOSCRIPT_SMOKE_ROUTE 已设置，走真实命令路径启动");
+                tracing::info!("AUDIOSCRIPT_SMOKE_ROUTE is set; starting via the real command path");
 
                 for src in ["loopback", "mic"] {
                     match commands::route(
@@ -229,11 +262,11 @@ pub fn run() {
                                 source = src,
                                 count = arr.len(),
                                 names = ?names,
-                                "冒烟：设备枚举成功"
+                                "smoke: device enumeration succeeded"
                             );
                         }
                         Err(e) => {
-                            tracing::error!(source = src, "冒烟：设备枚举失败：{e}")
+                            tracing::error!(source = src, "smoke: device enumeration failed: {e}")
                         }
                     }
                 }
@@ -269,8 +302,8 @@ pub fn run() {
                     ),
                 ] {
                     match commands::route(&handle, cmd, &a) {
-                        Ok(_) => tracing::info!(cmd, "冒烟：命令成功"),
-                        Err(e) => tracing::error!(cmd, "冒烟：命令失败：{e}"),
+                        Ok(_) => tracing::info!(cmd, "smoke: command succeeded"),
+                        Err(e) => tracing::error!(cmd, "smoke: command failed: {e}"),
                     }
                 }
 
@@ -281,13 +314,13 @@ pub fn run() {
                     source_lang = %after.source_lang,
                     font_size = after.overlay.font_size,
                     endpoint_ms = after.endpoint.trailing_silence_ms,
-                    "冒烟：改 theme 之后的偏好（其余字段应与改之前一致）"
+                    "smoke: preferences after changing theme (other fields should match the previous state)"
                 );
 
                 match commands::route(&handle, "session_start", &args) {
-                    Ok(_) => tracing::info!("冒烟（真实命令路径）：session_start 成功"),
+                    Ok(_) => tracing::info!("smoke (real command path): session_start succeeded"),
                     Err(e) => {
-                        tracing::error!("冒烟（真实命令路径）：session_start 失败：{e}")
+                        tracing::error!("smoke (real command path): session_start failed: {e}")
                     }
                 }
             }
@@ -302,7 +335,7 @@ pub fn run() {
                 tracing::info!(
                     source = source.as_str(),
                     device = ?device,
-                    "AUDIOSCRIPT_AUTOSTART 已设置，自动开始转写"
+                    "AUDIOSCRIPT_AUTOSTART is set; starting transcription automatically"
                 );
                 match session::start(
                     &handle,
@@ -319,9 +352,10 @@ pub fn run() {
                     },
                     source,
                     audio::DeviceSelection::single(device),
+                    false,
                 ) {
-                    Ok(_) => tracing::info!("自动开始转写：成功"),
-                    Err(e) => tracing::error!("自动开始转写失败：{e}"),
+                    Ok(_) => tracing::info!("auto-start transcription succeeded"),
+                    Err(e) => tracing::error!("auto-start transcription failed: {e}"),
                 }
             }
 

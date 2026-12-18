@@ -463,7 +463,6 @@ export const it: Partial<Messages> = {
   'about.sponsorDescription': 'Se AudioScript ti è utile, puoi sostenere lo sviluppo futuro su Afdian.',
   'about.afdian': 'Afdian',
   'about.licensesGroup': 'Licenze open source',
-  'about.modelsLicenses': 'Modelli e licenze',
   'about.licenseFooter':
     'Questo progetto converte i pesi OPUS-MT in CTranslate2 int8 e i vocabolari SentencePiece in tokenizer JSON; i dati di addestramento non cambiano.',
   'about.modelLicense': 'Licenze dei modelli',

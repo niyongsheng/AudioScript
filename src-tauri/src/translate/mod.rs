@@ -1,3 +1,4 @@
+pub mod glossary;
 pub mod lmt;
 pub mod local_nmt;
 #[cfg(target_os = "macos")]
@@ -52,7 +53,7 @@ pub(crate) const TOKENIZER: &str = "tokenizer.json";
 
 pub(crate) fn load_hf_tokenizer(dir: &Path) -> Result<HfTokenizer, TranslateError> {
     let mut tokenizer = HfTokenizer::from_file(dir.join(TOKENIZER))
-        .map_err(|e| TranslateError::ModelLoad(format!("{}/{}：{e}", dir.display(), TOKENIZER)))?;
+        .map_err(|e| TranslateError::ModelLoad(format!("{}/{}: {e}", dir.display(), TOKENIZER)))?;
     tokenizer.disable_spacial_token();
     Ok(tokenizer)
 }
@@ -98,10 +99,10 @@ pub fn check_model_dir(dir: &Path, files: &[&str]) -> Result<(), TranslateError>
 pub fn degenerate_translation(text: &str) -> Option<String> {
     let t = text.trim();
     if t.is_empty() {
-        return Some("空译文".into());
+        return Some("empty translation".into());
     }
     if let Some(m) = UNK_MARKERS.iter().find(|m| t.contains(**m)) {
-        return Some(format!("含 {m}"));
+        return Some(format!("contains {m}"));
     }
 
     let chars: Vec<char> = t.chars().filter(|c| !c.is_whitespace()).collect();
@@ -120,17 +121,20 @@ pub fn degenerate_translation(text: &str) -> Option<String> {
     let ratio = n as f32 / chars.len() as f32;
 
     if n == chars.len() {
-        return Some(format!("整串重复同一字符「{top}」×{n}"));
+        return Some(format!("entire translation repeats character '{top}' x{n}"));
     }
 
     if chars.len() >= REPEAT_MIN_LEN && ratio >= REPEAT_RATIO {
-        return Some(format!("重复输出：「{top}」占 {:.0}%", ratio * 100.0));
+        return Some(format!(
+            "repetitive output: '{top}' accounts for {:.0}%",
+            ratio * 100.0
+        ));
     }
 
     if let Some(last) = chars.last() {
         let trailing = chars.iter().rev().take_while(|c| *c == last).count();
         if trailing >= TRAILING_RUN {
-            return Some(format!("尾部重复「{last}」×{trailing}"));
+            return Some(format!("trailing repetition of '{last}' x{trailing}"));
         }
     }
 

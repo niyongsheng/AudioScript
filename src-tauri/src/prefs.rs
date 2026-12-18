@@ -43,7 +43,7 @@ pub fn load(app: &AppHandle) -> Preferences {
     match config_path(app) {
         Ok(path) => load_from(&path),
         Err(e) => {
-            tracing::error!("{e}，使用默认偏好");
+            tracing::error!("{e}; using default preferences");
             Preferences::default()
         }
     }
@@ -53,11 +53,11 @@ pub fn load_from(path: &Path) -> Preferences {
     let raw = match std::fs::read_to_string(path) {
         Ok(s) => s,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-            tracing::info!(path = %path.display(), "尚无偏好文件，使用默认值");
+            tracing::info!(path = %path.display(), "no preferences file yet; using defaults");
             return Preferences::default();
         }
         Err(e) => {
-            tracing::error!(path = %path.display(), "偏好文件读取失败：{e}，使用默认值");
+            tracing::error!(path = %path.display(), "failed to read preferences file: {e}; using defaults");
             return Preferences::default();
         }
     };
@@ -69,14 +69,14 @@ pub fn load_from(path: &Path) -> Preferences {
                 audio_source = %p.audio_source,
                 engine = %p.translate_engine.as_str(),
                 source_lang = %p.source_lang,
-                "偏好已载入"
+                "preferences loaded"
             );
             p
         }
         Err(e) => {
             tracing::error!(
                 path = %path.display(),
-                "偏好文件解析失败：{e}，使用默认值（原文件保留未动）"
+                "failed to parse preferences file: {e}; using defaults (original file left untouched)"
             );
             Preferences::default()
         }
@@ -101,7 +101,7 @@ pub fn save_to(path: &Path, prefs: &Preferences) -> Result<(), String> {
     std::fs::write(&tmp, &json).map_err(|e| tf(Key::PrefsWriteTempFailed, &[&e.to_string()]))?;
     std::fs::rename(&tmp, path).map_err(|e| tf(Key::PrefsReplaceFailed, &[&e.to_string()]))?;
 
-    tracing::trace!(path = %path.display(), "偏好已保存");
+    tracing::trace!(path = %path.display(), "preferences saved");
     Ok(())
 }
 
@@ -223,6 +223,7 @@ mod tests {
             zh_script: crate::config::ZhScript::Traditional,
             analytics_enabled: false,
             mkl_enabled: false,
+            debug_dump: true,
         };
 
         save_to(&path, &p).expect("写入应成功（含创建父目录）");

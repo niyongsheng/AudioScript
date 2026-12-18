@@ -456,7 +456,6 @@ export const ja: Partial<Messages> = {
   'about.sponsorDescription': 'AudioScript が役に立ったら、Afdian で今後の開発を支援していただけます。',
   'about.afdian': 'Afdian',
   'about.licensesGroup': 'オープンソースライセンス',
-  'about.modelsLicenses': 'モデルとライセンス',
   'about.licenseFooter':
     '本プロジェクトは OPUS-MT の重みを CTranslate2 int8 に、SentencePiece の語彙を tokenizer JSON に変換しています。学習データは変更していません。',
   'about.modelLicense': 'モデルライセンス',

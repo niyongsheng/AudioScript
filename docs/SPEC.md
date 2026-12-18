@@ -197,7 +197,7 @@ partial  ──引擎报端点 / 静音超阈──▶  final  ──用户编�
 ```
 
 - `partial` MUST NOT 落盘；`final` 一经生成即冻结；`edited` 永久锁定，任何引擎输出 MUST NOT 覆盖。
-- 崩溃最多丢失**当前尚未定稿的那一句**。
+- `final` 段落只保留在内存与会话结束时统一写入转写库；应用崩溃或强退时未结束会话的内容不恢复。
 
 ### 4.3 翻译的触发时机
 
@@ -217,7 +217,7 @@ partial  ──引擎报端点 / 静音超阈──▶  final  ──用户编�
 
 ### 4.4 任务
 
-V0.1 只有内存中的当前会话：`SessionInfo { status, device?, deviceSampleRate? }`，状态为 `ready | capturing | error`。任务历史与落库属 V0.2。
+当前会话由 Rust 内存真相源持有：`SessionInfo { status, device?, deviceSampleRate? }`，状态为 `ready | capturing | error`。定稿段落追加到会话日志并在结束时写入 `~/AudioScript` 的 Markdown 转写库（§10.2）；历史浏览界面属 V0.2。
 
 ### 4.5 悬浮窗配置
 
@@ -402,7 +402,7 @@ TranscriptStore ← 状态机在此
    - 「系统默认」不是具体设备：Windows 系统声音选择「系统默认」时 MUST 跟随默认输出端点切换并重开采集。
    - Windows 通话软件（Teams / Zoom 等）把通话音频送到「默认通讯设备」，该端点可能与默认输出端点不同。系统声音选择默认输出端点时，MUST 同时采集默认通讯端点并在应用侧混音；两端点为同一设备时 MUST NOT 重复采集。默认通讯端点打开失败 MUST 降级为仅默认输出并记 WARN。
    - 「麦克风 + 系统声音」下 MUST 提供两个独立选择器，分别写入 `mixMicDeviceId` / `mixSystemDeviceId`，MUST NOT 复用单设备 `deviceId`——flexaudio 对 Mix 会忽略它；设备回退 MUST 按侧独立判定。
-2. **MUST 有音频心跳**：每 5 秒统计最近窗口的 RMS，`rms < 1e-4`（约 -80 dBFS）判为静音并记 **WARN**，日志文案 MUST 明确写出「电平接近零」。阈值刻意留低：宁可漏报，也不要把很安静的房间误报成故障。
+2. **MUST 有音频心跳**：每 5 秒统计最近窗口的 RMS，`rms < 1e-4`（约 -80 dBFS）判为静音并记 **WARN**，日志文案 MUST 明确写出 `audio level near zero`。阈值刻意留低：宁可漏报，也不要把很安静的房间误报成故障。
 3. **静音状态变化时 MUST 广播**（`transcript://audio`）。只在状态变化时播报，每 5 秒弹一次会变成骚扰。
 4. **电平表心跳**：会话采集中 MUST 广播 `transcript://level`（裸 RMS，200ms）；「音频」设置页打开期间广播 `transcript://device-level`（`{ source, device, app, rms }`，200ms，`device` 为 `null` 表示系统默认，`app` 为 `null` 表示全部软件）。
    - 预览 MUST 在进入页面时开始，音源、设备或软件变化时重启，离开页面 / 开始转写 / 主窗口隐藏时停止，MUST NOT 后台常驻。
@@ -421,6 +421,9 @@ TranscriptStore ← 状态机在此
    - 预览与转写 MUST NOT 同时持有采集设备：转写前 MUST 先停预览，失败或结束后按页面状态恢复。
    - 它与静音判定 MUST NOT 共用累加窗口：判定要 5 秒均值，表要 200ms 快照。
    - **没有「归零」事件**——广播停止时 UI MUST 自己把表清零。
+
+6. **会话期间 MUST 阻止系统空闲休眠**（macOS `IOPMAssertion`、Windows `SetThreadExecutionState`、Linux `systemd-inhibit`）；断言线程 MUST 在 `setup` 预创建，停止时释放，获取失败 MUST 记 WARN 但不阻断转写。
+7. **Mix 音源 MUST 在启动时检测输出路由**：检测到外放（Speakers）时 MUST 提示「麦克风可能重复收到系统声音」并可跳转「音频」页；耳机或未知不提示。
 
 ---
 
@@ -445,6 +448,13 @@ V0.1 只实现 `ready | capturing | error`，任一步失败进入 `error`（`tr
 
 - 用户编辑仅对 `final` 段落生效，编辑后 MUST 迁移为 `edited` 并立即写盘。
 - 编辑 MUST NOT 影响正在进行的 `partial` 追加。
+
+### 7.4 语言不符提示
+
+- 语言判定 MUST 基于已定稿文本：词汇投票（约 8 词单元，最近 4 块中 ≥3 块指向另一语言）或语速守卫（累计 ≥20 s 语音后，最近 30 s 语音语速 <1 词/秒且已有少量文字）；MUST NOT 在 `partial` 文本上判定。
+- 触发后 MUST 以通知提示用户并可跳转「翻译」页，MUST NOT 静默切换源语言或引擎；用户手动选择始终优先。
+- 判定 MUST 与具体引擎解耦；判定为语言不符的段落 MUST NOT 送入翻译。
+- debugDump 开启时，触发证据（检测语言、原因、语速、份额）MUST 写入调试转储。
 
 ---
 
@@ -487,32 +497,62 @@ V0.1 只实现 `ready | capturing | error`，任一步失败进入 `error`（`tr
 
 ### 10.1 Markdown 导出
 
-由 `transcript::to_markdown()` 整体生成，用户经系统保存对话框选定路径：
+由 `transcript::to_markdown()` 整体生成；导出走系统保存对话框，会话结束时按同一格式写入转写库：
 
 ```markdown
-# AudioScript 转写记录
-
-- 导出时间：{datetime}
-- 翻译方向：{sourceLang → targetLang}      ← 仅翻译开启时
-- 段落数：{n}
-
 ---
+id: {UUID v4}
+date: {ISO 8601 带时区偏移}
+title: {标题}
+duration: {mm:ss}
+language: {sourceLang}
+target_language: {targetLang}          ← 仅翻译开启且与源语言不同
+source: {audioSource}                  ← 可选
+asr_engine: {engine}                   ← 可选
+translate_engine: {engine}             ← 可选
+---
+
+## Transcript
 
 **[mm:ss]** {段落原文}
 
-> {段落译文}                                ← 仅有译文时
+> {段落译文}                            ← 仅有译文时
 ```
 
-正文 MUST 只包含 `final` 与 `edited` 段落；时间戳超过一小时才带小时位（`mm:ss` / `h:mm:ss`）。
+正文 MUST 只包含 `final` 与 `edited` 段落；时间戳超过一小时才带小时位（`mm:ss` / `h:mm:ss`）；frontmatter 的 `id` 是转写库主键。完成人声分离的段落可以用 `**Speaker A** [mm:ss] {段落原文}` 形式；未分配的段落保持 `**[mm:ss]** {段落原文}`。
 
 ### 10.2 落盘时机
 
 | 数据 | 时机 |
 |---|---|
-| `final` / `edited` 段落 | 存于内存真相源；SQLite 持久化属 V0.2 |
-| `partial` 段落 | **不落盘** |
-| Markdown | 导出时整体生成 |
+| `final` / `edited` 段落与译文 | 保留在内存；会话结束时统一写入转写库，应用不保留中断会话的恢复日志 |
+| `partial` 段落 | **不落盘**（开启调试转储时仅进调试文件） |
+| 临时音频 | 仅「会议转写」（`recordAudio=true`）在会话期间写 `in_progress/<sessionId>.wav`（16 kHz / 单声道 / 16-bit，≤5 秒刷 WAV 头并 `sync_data`）；普通转写 MUST NOT 创建音频文件。会议转写结束时移入转写库同目录同名 `.wav` 并默认保留、写后处理快照并标记 `postprocessPending=true`，等待手动触发人声分离 |
+| 会话结束 | 把定稿段落写成 `~/AudioScript/YYYY/YYYY-MM-DD-HHmmss.md`，更新可重建索引 `library.json` |
+| 启动清理 | 启动时静默清理 `<app-data>/in_progress/` 中上次中断遗留的临时文件，不恢复中断会话、不提示用户 |
+| 调试转储（开关 `debugDump`，默认关） | `<app-data>/debug/<sessionId>.jsonl`，记录段落变化、音频心跳与语言判定，独立于转写库 |
 | 任务元数据 / 偏好 | 状态变更时写入配置文件 |
+
+- **文件是真相源，索引只是缓存**：`library.json` 缺失或损坏时 MUST 从转写库中的 Markdown frontmatter 重建。
+- **用户编辑 MUST NOT 被覆盖**：应用只改 frontmatter 的 `title:` 行；`writtenHash` 标识手改；对账时移动的文件按 frontmatter `id` 找回，丢失的文件记墓碑，未知 `id` 的 Markdown 视为用户自己的文件。
+- **新会话开始 MUST 清空当前页面与内存段落**；旧会话已落转写库。
+- 历史页列表项 MUST 支持就地编辑标题（`library_update_title`，只改 frontmatter `title:` 行与索引）与直接删除；状态（如 `postprocessPending`）MUST 以标签展示，不得混入元数据文本。
+- 右侧内容 MUST 支持「阅读」与「源码」两种展示方式；阅读方式渲染 Markdown 正文（不显示原始 frontmatter YAML，元信息在标题区展示），源码方式 MUST 允许直接编辑 Markdown 并自动保存（`library_save_markdown`），保存必须保留原 frontmatter `id`，非法内容报错且不得覆盖原文件。
+- 历史页删除 MUST 把 Markdown、同目录音频与调试转储移入系统废纸篓/回收站，并在索引写入墓碑；对账 MUST NOT 让已删记录复活。
+- 历史页搜索 MUST 匹配标题与正文（不区分大小写，不匹配 frontmatter 字段），并返回正文命中片段。
+- 会话开始 MUST 区分「普通转写」与「会议转写」；普通转写不录音、不生成后处理任务；会议转写结束后 MUST NOT 自动执行人声分离，而是在会议转写视图中由用户手动触发 `library_postprocess`；有人声分离按钮的条目 MUST 有库内录音。
+- 会议转写视图 MUST 支持打开本地录音（`library_import_audio`）：离线解码为 16 kHz 单声道 PCM16 WAV 存入转写库（不改动原文件），创建待处理记录并自动排队会议转写处理（说话人分离、重新断句、翻译）；失败 MUST 保留记录与音频以便重试。
+- 手动触发人声分离 MUST 先校验说话人模型与本地 ASR 模型已安装；`postprocess-worker` MUST 重新读取库内录音，按说话人轮次切分并重新用本地 ASR 断句识别，区分说话人并匹配声纹，在有目标语言时重新翻译；成功后写入 Speaker/声纹、保留录音（不删除音频，索引 `audio` 保持指向库内文件）、清除 `postprocessPending` 与快照并广播 `transcript://library-updated`；失败 MUST 保留音频与原有 pending 状态以便重试。
+- 人声分离仅在文件未被用户手改时 MUST 以 Speaker 标注重写 Markdown 并更新索引；用户手改过的文件 MUST NOT 被覆盖。
+- 说话人模型为可选下载模型（`diarization-segmentation` 与 `diarization-embedding`），必须通过 `model-catalog.json` 校验（sha256 / sizeBytes / 许可证）后离线运行。
+- 「字典」页 MUST 提供「声纹字典」与「术语字典」两个视图。
+- 说话人声纹（embedding）只存本机 `<app-data>/voiceprints.json`，独立于转写库与备份且不上传；声纹字典 MUST 支持列表、搜索、重命名、单条删除与清除全部，重命名或删除 MUST 只修改字典文件，MUST NOT 改写已有 Markdown 中已写入的说话人名字。
+- 术语字典 MUST 存于 `<app-data>/glossary.json`，按语言方向（源语言 → 目标语言）匹配启用的术语并校验重复/非法输入；MUST 支持新增、编辑、启用/停用、删除、搜索与方向筛选。
+- 术语字典只作用于翻译；实时翻译与会议转写后处理 MUST 共用统一包装层，用占位保护将命中的源术语替换为目标术语；占位符未被保留或保护翻译失败时 MUST 回退为普通翻译，不得输出损坏占位符或损坏句意。
+- 声纹匹配 MUST 要求：单说话人语音 ≥10 秒、余弦距离 <0.30、与次佳声纹差距 ≥0.10、模型版本一致，且所有说话人一对一贪心分配；未达阈值保持 `Speaker A/B…` 不命名。
+- 悬浮窗配置 `showSpeaker`（默认关闭）开启且存在声纹字典时，实时转写 MUST 在预创建工作线程上对定稿段落做声纹匹配，匹配成功才在悬浮窗字幕前显示说话人名字；未匹配不显示，实时匹配失败/模型缺失不得影响转写与翻译。
+- 历史页重命名说话人 MUST 只改 Markdown 中对应 `**旧名** [mm:ss]` 的 Turn 标题行与索引中的 `speakers`，不重写正文；语音 ≥10 秒时 MUST 注册/更新声纹，改名到他人时 MUST 先从旧声纹撤销本场贡献。
+- 默认转写库目录放用户主目录根 `~/AudioScript`（macOS 上避开 Documents 的 TCC 弹窗）。
 
 **引导页状态（`onboardingDone`）MUST 存在偏好里，MUST NOT 只存前端**——「重置所有设置」得能把它清掉。**权限检测结论相反：MUST NOT 落盘**，它是一次性的现场观测。
 

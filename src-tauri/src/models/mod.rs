@@ -20,6 +20,7 @@ pub(crate) const IO_CHUNK: usize = 64 * 1024;
 pub enum ModelKind {
     Asr,
     Mt,
+    Diarization,
 }
 
 impl ModelKind {
@@ -27,6 +28,7 @@ impl ModelKind {
         match self {
             Self::Asr => "asr",
             Self::Mt => "mt",
+            Self::Diarization => "diarization",
         }
     }
 }

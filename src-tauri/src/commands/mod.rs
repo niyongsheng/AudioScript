@@ -1,10 +1,10 @@
 use serde_json::{json, Value};
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_autostart::ManagerExt;
 
 use crate::config::{
-    direction_label, effective_target_lang, AppRef, EndpointConfig, EndpointProfile, OverlayConfig,
-    OverlayMode, Preferences, PrefsPatch, SessionConfig, TranslateEngine,
+    effective_target_lang, AppRef, EndpointConfig, EndpointProfile, OverlayConfig, OverlayMode,
+    Preferences, PrefsPatch, SessionConfig, TranslateEngine,
 };
 pub use crate::error::CmdError;
 use crate::i18n::{tf, tr, Key};
@@ -12,15 +12,15 @@ use crate::{audio, monitor, overlay, permission, prefs, session, shortcut, updat
 
 #[tauri::command]
 pub async fn dispatch(app: AppHandle, name: String, args: Value) -> Result<Value, CmdError> {
-    tracing::debug!(cmd = %name, "命令到达");
+    tracing::debug!(cmd = %name, "command received");
     let t0 = std::time::Instant::now();
 
     let out = route_async(&app, &name, &args).await;
 
     if let Err(e) = &out {
-        tracing::warn!(cmd = %name, error = %e, "命令失败");
+        tracing::warn!(cmd = %name, error = %e, "command failed");
     } else if name == "session_stop" {
-        tracing::info!(ms = t0.elapsed().as_millis(), "停止命令已返回");
+        tracing::info!(ms = t0.elapsed().as_millis(), "stop command returned");
     }
 
     out
@@ -71,7 +71,7 @@ fn spawn_cmd_lane(name: &str) -> Result<std::sync::mpsc::Sender<CmdTask>, String
                 task();
             }
         })
-        .map_err(|e| format!("启动 {name} 失败：{e}"))?;
+        .map_err(|e| format!("failed to start {name}: {e}"))?;
     Ok(tx)
 }
 
@@ -84,12 +84,12 @@ pub fn init_executors() -> Result<(), String> {
 
 pub(crate) fn enqueue_session(task: impl FnOnce() + Send + 'static) {
     let Some(executors) = CMD_EXECUTORS.get() else {
-        tracing::warn!("命令执行线程尚未就绪，忽略后台音频任务");
+        tracing::warn!("command executor is not ready yet; ignoring background audio task");
         return;
     };
     let task: CmdTask = Box::new(task);
     if executors.session.send(task).is_err() {
-        tracing::warn!("命令执行线程已退出，忽略后台音频任务");
+        tracing::warn!("command executor has exited; ignoring background audio task");
     }
 }
 
@@ -144,6 +144,8 @@ pub async fn route_async(app: &AppHandle, name: &str, args: &Value) -> Result<Va
         "session_start" => Some((Lane::Session, std::time::Duration::from_secs(60))),
         "monitor_start" => Some((Lane::Session, std::time::Duration::from_secs(90))),
         "monitor_stop" => Some((Lane::Session, std::time::Duration::from_secs(15))),
+        "library_import_audio" => Some((Lane::Session, std::time::Duration::from_secs(600))),
+        "voiceprints_add" => Some((Lane::Session, std::time::Duration::from_secs(120))),
         "permission_probe_system_audio" => Some((Lane::Quick, std::time::Duration::from_secs(30))),
         "permission_request_mic" => Some((Lane::Quick, std::time::Duration::from_secs(40))),
         "models_list" => Some((Lane::Quick, std::time::Duration::from_secs(10))),
@@ -179,19 +181,22 @@ pub fn route(app: &AppHandle, name: &str, args: &Value) -> Result<Value, CmdErro
                 availability = crate::asr::mac_native::available(),
                 authorization = %status.authorization,
                 installed = ?status.installed_locales,
-                "macOS 系统语音状态"
+                "macOS system speech status"
             );
             Ok(json!(status))
         }
         "mac_speech_request" => {
             let code = crate::asr::mac_native::request_authorization(20_000);
-            tracing::info!(authorization = code, "macOS 系统语音授权请求完成");
+            tracing::info!(
+                authorization = code,
+                "macOS system speech authorization request completed"
+            );
             Ok(json!(crate::asr::mac_native::status()))
         }
         "locale_get" => Ok(json!(crate::i18n::locale().as_str())),
 
         "update_restart" => {
-            tracing::info!("正在重启以应用更新");
+            tracing::info!("restarting to apply update");
             crate::telemetry::report_exit(app, "update");
             app.restart();
         }
@@ -263,7 +268,7 @@ pub fn route(app: &AppHandle, name: &str, args: &Value) -> Result<Value, CmdErro
                 let url = permission::settings_url(pane)
                     .ok_or_else(|| CmdError::BadArgs(tf(Key::CmdUnknownPane, &[pane])))?;
                 if let Err(e) = std::process::Command::new("open").arg(url).spawn() {
-                    tracing::warn!(pane, "无法直接打开系统设置页（URI scheme 可能已变更）：{e}");
+                    tracing::warn!(pane, "failed to open system settings pane directly (URI scheme may have changed): {e}");
                 }
             }
             #[cfg(target_os = "windows")]
@@ -271,7 +276,7 @@ pub fn route(app: &AppHandle, name: &str, args: &Value) -> Result<Value, CmdErro
                 .arg(permission::windows_settings_uri(pane))
                 .spawn()
             {
-                tracing::warn!(pane, "无法打开系统设置页：{e}");
+                tracing::warn!(pane, "failed to open system settings pane: {e}");
             }
             #[cfg(not(any(target_os = "macos", target_os = "windows")))]
             let _ = pane;
@@ -299,6 +304,14 @@ pub fn route(app: &AppHandle, name: &str, args: &Value) -> Result<Value, CmdErro
                 return Err(CmdError::BadArgs(tf(Key::CmdLinkRejected, &[url])));
             }
             open_with_system(std::ffi::OsStr::new(url), tr(Key::OpenWhatLink))?;
+            Ok(json!(null))
+        }
+
+        "open_friend_app" => {
+            let id = str_arg(args, "id")?;
+            let url = friend_link(id)
+                .ok_or_else(|| CmdError::BadArgs(tf(Key::CmdLinkRejected, &[id])))?;
+            open_with_system(std::ffi::OsStr::new(url), tr(Key::OpenWhatBrowser))?;
             Ok(json!(null))
         }
 
@@ -514,6 +527,10 @@ pub fn route(app: &AppHandle, name: &str, args: &Value) -> Result<Value, CmdErro
                 audio::DeviceSelection::single(device).with_apps(apps)
             };
 
+            let record_audio = args
+                .get("recordAudio")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
             let mut cfg = cfg;
             let prefs = prefs::load(app);
             cfg.asr.engine_type = prefs.asr_engine;
@@ -534,7 +551,7 @@ pub fn route(app: &AppHandle, name: &str, args: &Value) -> Result<Value, CmdErro
                 engine = cfg.translate.engine.as_str(),
                 trailing_silence_ms = cfg.asr.endpoint.trailing_silence_ms,
                 max_utterance_ms = cfg.asr.endpoint.max_utterance_ms,
-                "会话配置已解析（缺省字段已用默认值补齐）"
+                "session config resolved (missing fields filled with defaults)"
             );
 
             if let Some(permission) = permission::certain_denial(source) {
@@ -545,7 +562,7 @@ pub fn route(app: &AppHandle, name: &str, args: &Value) -> Result<Value, CmdErro
             }
 
             monitor::suspend(app);
-            match session::start(app, cfg, source, devices) {
+            match session::start(app, cfg, source, devices, record_audio) {
                 Ok(effective) => {
                     let saved = prefs::update(app, |p| {
                         p.apply_session(
@@ -561,7 +578,9 @@ pub fn route(app: &AppHandle, name: &str, args: &Value) -> Result<Value, CmdErro
                         }
                     });
                     if let Err(e) = saved {
-                        tracing::error!("偏好保存失败，本次设置不会被记住：{e}");
+                        tracing::error!(
+                            "failed to save preferences; this change will not be remembered: {e}"
+                        );
                     }
                     Ok(json!(session::TaskStatus::Capturing))
                 }
@@ -585,6 +604,355 @@ pub fn route(app: &AppHandle, name: &str, args: &Value) -> Result<Value, CmdErro
         "session_snapshot" => Ok(json!(app.state::<session::SessionState>().snapshot())),
 
         "session_status" => Ok(json!(app.state::<session::SessionState>().info())),
+
+        "library_list" => {
+            let library = crate::paths::library(app)
+                .ok_or_else(|| CmdError::Failed(tf(Key::SessionLibraryDirMissing, &[])))?;
+            let _ = library.reconcile();
+            Ok(json!(library.list_items()))
+        }
+
+        "library_read" => {
+            let id = str_arg(args, "id")?;
+            let library = crate::paths::library(app)
+                .ok_or_else(|| CmdError::Failed(tf(Key::SessionLibraryDirMissing, &[])))?;
+            let content = library.read(id).map_err(|e| {
+                CmdError::Failed(tf(Key::LibraryTranscriptMissing, &[&e.to_string()]))
+            })?;
+            Ok(json!({ "content": content }))
+        }
+
+        "library_search" => {
+            let query = args.get("query").and_then(Value::as_str).unwrap_or("");
+            let library = crate::paths::library(app)
+                .ok_or_else(|| CmdError::Failed(tf(Key::SessionLibraryDirMissing, &[])))?;
+            let _ = library.reconcile();
+            Ok(json!(library.search(query)))
+        }
+
+        "library_save_markdown" => {
+            let id = str_arg(args, "id")?;
+            let content = str_arg(args, "content")?;
+            let library = crate::paths::library(app)
+                .ok_or_else(|| CmdError::Failed(tf(Key::SessionLibraryDirMissing, &[])))?;
+            library
+                .save_markdown(id, content)
+                .map_err(library_cmd_error)?;
+            Ok(json!(null))
+        }
+
+        "library_delete" => {
+            let id = str_arg(args, "id")?;
+            let library = crate::paths::library(app)
+                .ok_or_else(|| CmdError::Failed(tf(Key::SessionLibraryDirMissing, &[])))?;
+            library.delete(id).map_err(library_cmd_error)?;
+            Ok(json!(null))
+        }
+
+        "library_update_title" => {
+            let id = str_arg(args, "id")?;
+            let title = str_arg(args, "title")?.trim();
+            if title.is_empty() || title.contains('\n') || title.contains('\r') {
+                return Err(CmdError::BadArgs(tf(Key::LibraryInvalidTitle, &[])));
+            }
+            let library = crate::paths::library(app)
+                .ok_or_else(|| CmdError::Failed(tf(Key::SessionLibraryDirMissing, &[])))?;
+            library.update_title(id, title).map_err(library_cmd_error)?;
+            let _ = app.emit(crate::postprocess::EVENT_LIBRARY_UPDATED, id);
+            Ok(json!(null))
+        }
+
+        "library_import_audio" => {
+            let source_arg = str_arg(args, "path")?;
+            let source = std::path::Path::new(source_arg);
+            if !source.is_file() {
+                return Err(CmdError::BadArgs(tf(
+                    Key::LibraryImportSourceMissing,
+                    &[source_arg],
+                )));
+            }
+            let library = crate::paths::library(app)
+                .ok_or_else(|| CmdError::Failed(tf(Key::SessionLibraryDirMissing, &[])))?;
+            let prefs = prefs::load(app);
+            let roots = crate::paths::search_roots(app);
+            let source_lang = prefs.source_lang.clone();
+            crate::diarization::resolve_models(&roots)
+                .map_err(|e| CmdError::Failed(tf(Key::LibraryPostprocessModelsMissing, &[&e])))?;
+            crate::asr::slice::resolve_model(&roots, prefs.asr_model_tier, &source_lang)
+                .map_err(|e| CmdError::Failed(tf(Key::LibraryPostprocessModelsMissing, &[&e])))?;
+
+            let id = uuid::Uuid::new_v4().to_string();
+            let temp_dir = library.in_progress_dir();
+            std::fs::create_dir_all(&temp_dir).map_err(|e| {
+                CmdError::Failed(tf(Key::LibraryOperationFailed, &[&e.to_string()]))
+            })?;
+            let temp_wav = temp_dir.join(format!("{id}.wav"));
+            let samples = match crate::audio::import::decode_to_16k_mono(source) {
+                Ok(samples) => samples,
+                Err(e) => {
+                    let _ = std::fs::remove_file(&temp_wav);
+                    return Err(CmdError::Failed(e));
+                }
+            };
+            if let Err(e) = crate::audio::import::write_wav_pcm16(&temp_wav, &samples) {
+                let _ = std::fs::remove_file(&temp_wav);
+                return Err(CmdError::Failed(tf(Key::LibraryOperationFailed, &[&e])));
+            }
+            let duration_ms = (samples.len() as u64 * 1000) / crate::asr::TARGET_SAMPLE_RATE as u64;
+            drop(samples);
+
+            let fallback_title = crate::library::session_title_now();
+            let title = source
+                .file_stem()
+                .and_then(|stem| stem.to_str())
+                .map(str::trim)
+                .filter(|stem| !stem.is_empty())
+                .unwrap_or(&fallback_title)
+                .to_owned();
+            let target_lang = effective_target_lang(
+                prefs.translate_engine,
+                prefs.mt_model_tier,
+                &source_lang,
+                &prefs.target_lang,
+            );
+            let translate_enabled = prefs.translate_engine != TranslateEngine::Off;
+            let target_language = if translate_enabled
+                && crate::config::base_lang(&target_lang) != crate::config::base_lang(&source_lang)
+            {
+                Some(target_lang.to_owned())
+            } else {
+                None
+            };
+            let meta = crate::transcript::MarkdownMeta {
+                id: id.clone(),
+                date: crate::library::now_iso8601(),
+                title,
+                duration_ms,
+                language: source_lang,
+                target_language,
+                audio_source: Some("file".to_owned()),
+                asr_engine: Some("local-streaming".to_owned()),
+                translate_engine: Some(prefs.translate_engine.as_str().to_owned()),
+            };
+            let markdown_path = library
+                .create(&meta, &[])
+                .map_err(|e| CmdError::Failed(tf(Key::LibraryOperationFailed, &[&e])))?;
+            let audio_relative = match library.attach_audio(&id, &temp_wav) {
+                Ok(relative) => relative,
+                Err(e) => {
+                    let _ = std::fs::remove_file(&markdown_path);
+                    let _ = std::fs::remove_file(&temp_wav);
+                    return Err(CmdError::Failed(tf(Key::LibraryOperationFailed, &[&e])));
+                }
+            };
+            library
+                .mark_postprocess_pending(&id, true)
+                .map_err(library_cmd_error)?;
+            let audio_path = library.folder().join(audio_relative);
+            crate::postprocess::submit(crate::postprocess::PostJob {
+                library: library.clone(),
+                meta,
+                audio: Some(audio_path),
+                remember_voices: true,
+                snapshot: None,
+            });
+            tracing::info!(
+                id = %id,
+                source = %source.display(),
+                duration_ms,
+                "local audio imported for meeting transcription"
+            );
+            Ok(json!({ "id": id }))
+        }
+
+        "library_postprocess" => {
+            let id = str_arg(args, "id")?;
+            let library = crate::paths::library(app)
+                .ok_or_else(|| CmdError::Failed(tf(Key::SessionLibraryDirMissing, &[])))?;
+            let index = library.load_index();
+            let entry = index
+                .entries
+                .iter()
+                .find(|entry| entry.id == id)
+                .ok_or_else(|| CmdError::BadArgs(tf(Key::LibraryTranscriptMissing, &[id])))?;
+            let audio_relative = entry
+                .audio
+                .clone()
+                .ok_or_else(|| CmdError::BadArgs(tf(Key::LibraryPostprocessAudioMissing, &[])))?;
+            let audio_path = library.folder().join(audio_relative);
+            if !audio_path.is_file() {
+                return Err(CmdError::BadArgs(tf(
+                    Key::LibraryPostprocessAudioMissing,
+                    &[],
+                )));
+            }
+            let snapshot = library.read_postprocess_snapshot(id).ok();
+            let meta = match &snapshot {
+                Some(snapshot) => snapshot.meta.clone(),
+                None => library.meta(id).map_err(library_cmd_error)?,
+            };
+            let prefs = prefs::load(app);
+            let source_lang = if meta.language.trim().is_empty() {
+                prefs.source_lang.clone()
+            } else {
+                meta.language.clone()
+            };
+            let roots = crate::paths::search_roots(app);
+            crate::diarization::resolve_models(&roots)
+                .map_err(|e| CmdError::Failed(tf(Key::LibraryPostprocessModelsMissing, &[&e])))?;
+            crate::asr::slice::resolve_model(&roots, prefs.asr_model_tier, &source_lang)
+                .map_err(|e| CmdError::Failed(tf(Key::LibraryPostprocessModelsMissing, &[&e])))?;
+            let snapshot_path = snapshot
+                .as_ref()
+                .map(|_| library.postprocess_snapshot_path(id));
+            crate::postprocess::submit(crate::postprocess::PostJob {
+                library: library.clone(),
+                meta,
+                audio: Some(audio_path),
+                remember_voices: true,
+                snapshot: snapshot_path,
+            });
+            tracing::info!(id, "manual voice separation queued");
+            Ok(json!(null))
+        }
+
+        "library_speakers" => {
+            let id = str_arg(args, "id")?;
+            let library = crate::paths::library(app)
+                .ok_or_else(|| CmdError::Failed(tf(Key::SessionLibraryDirMissing, &[])))?;
+            let speakers = library.speakers(id).map_err(library_cmd_error)?;
+            Ok(json!(speakers))
+        }
+
+        "library_rename_speaker" => {
+            let id = str_arg(args, "id")?;
+            let label = str_arg(args, "label")?;
+            let name = str_arg(args, "name")?;
+            let library = crate::paths::library(app)
+                .ok_or_else(|| CmdError::Failed(tf(Key::SessionLibraryDirMissing, &[])))?;
+            let remember = true;
+            let speakers = library
+                .rename_speaker(
+                    id,
+                    label,
+                    name,
+                    remember,
+                    crate::voiceprint::EMBEDDING_MODEL,
+                )
+                .map_err(library_cmd_error)?;
+            let _ = app.emit(crate::postprocess::EVENT_LIBRARY_UPDATED, id);
+            Ok(json!(speakers))
+        }
+
+        "voiceprints_list" => {
+            let library = crate::paths::library(app)
+                .ok_or_else(|| CmdError::Failed(tf(Key::SessionLibraryDirMissing, &[])))?;
+            let store = crate::voiceprint::VoicePrintStore::new(library.data_dir());
+            Ok(json!(store.summaries()))
+        }
+
+        "voiceprints_add" => {
+            let name = str_arg(args, "name")?;
+            let source_arg = str_arg(args, "path")?;
+            let source = std::path::Path::new(source_arg);
+            if !source.is_file() {
+                return Err(CmdError::BadArgs(tf(
+                    Key::LibraryImportSourceMissing,
+                    &[source_arg],
+                )));
+            }
+            let library = crate::paths::library(app)
+                .ok_or_else(|| CmdError::Failed(tf(Key::SessionLibraryDirMissing, &[])))?;
+            let roots = crate::paths::search_roots(app);
+            let model = crate::diarization::resolve_embedding_model(&roots)
+                .map_err(|e| CmdError::Failed(tf(Key::LibraryPostprocessModelsMissing, &[&e])))?;
+            let samples =
+                crate::audio::import::decode_to_16k_mono(source).map_err(CmdError::Failed)?;
+            const MIN_SAMPLE_SECONDS: usize = 3;
+            if samples.len() < crate::asr::TARGET_SAMPLE_RATE as usize * MIN_SAMPLE_SECONDS {
+                return Err(CmdError::BadArgs(tr(Key::VoicePrintSampleTooShort).into()));
+            }
+            let embedding = crate::diarization::extract_speaker_embedding(&model, &samples)
+                .map_err(|e| {
+                    tracing::warn!(error = %e, "failed to extract voiceprint from audio sample");
+                    CmdError::Failed(tr(Key::VoicePrintSampleUnusable).into())
+                })?;
+            let store = crate::voiceprint::VoicePrintStore::new(library.data_dir());
+            store
+                .add_manual(name, &embedding, &crate::library::now_iso8601())
+                .map_err(voiceprint_cmd_error)?;
+            Ok(json!(store.summaries()))
+        }
+
+        "voiceprints_rename" => {
+            let id = str_arg(args, "id")?;
+            let name = str_arg(args, "name")?;
+            let library = crate::paths::library(app)
+                .ok_or_else(|| CmdError::Failed(tf(Key::SessionLibraryDirMissing, &[])))?;
+            let store = crate::voiceprint::VoicePrintStore::new(library.data_dir());
+            store.rename(id, name).map_err(voiceprint_cmd_error)?;
+            Ok(json!(store.summaries()))
+        }
+
+        "voiceprints_delete" => {
+            let id = str_arg(args, "id")?;
+            let library = crate::paths::library(app)
+                .ok_or_else(|| CmdError::Failed(tf(Key::SessionLibraryDirMissing, &[])))?;
+            let store = crate::voiceprint::VoicePrintStore::new(library.data_dir());
+            store.delete(id).map_err(CmdError::Failed)?;
+            Ok(json!(store.summaries()))
+        }
+
+        "voiceprints_delete_all" => {
+            let library = crate::paths::library(app)
+                .ok_or_else(|| CmdError::Failed(tf(Key::SessionLibraryDirMissing, &[])))?;
+            let store = crate::voiceprint::VoicePrintStore::new(library.data_dir());
+            store.delete_all().map_err(CmdError::Failed)?;
+            Ok(json!(store.summaries()))
+        }
+
+        "glossary_list" => {
+            let library = crate::paths::library(app)
+                .ok_or_else(|| CmdError::Failed(tf(Key::SessionLibraryDirMissing, &[])))?;
+            let store = crate::glossary::GlossaryStore::new(library.data_dir());
+            Ok(json!(store.load()))
+        }
+
+        "glossary_upsert" => {
+            let input: crate::glossary::GlossaryInput = json_arg(args, "term")?;
+            let library = crate::paths::library(app)
+                .ok_or_else(|| CmdError::Failed(tf(Key::SessionLibraryDirMissing, &[])))?;
+            let store = crate::glossary::GlossaryStore::new(library.data_dir());
+            store.upsert(&input).map_err(glossary_cmd_error)?;
+            Ok(json!(store.load()))
+        }
+
+        "glossary_delete" => {
+            let id = str_arg(args, "id")?;
+            let library = crate::paths::library(app)
+                .ok_or_else(|| CmdError::Failed(tf(Key::SessionLibraryDirMissing, &[])))?;
+            let store = crate::glossary::GlossaryStore::new(library.data_dir());
+            store.delete(id).map_err(glossary_cmd_error)?;
+            Ok(json!(store.load()))
+        }
+
+        "glossary_delete_all" => {
+            let library = crate::paths::library(app)
+                .ok_or_else(|| CmdError::Failed(tf(Key::SessionLibraryDirMissing, &[])))?;
+            let store = crate::glossary::GlossaryStore::new(library.data_dir());
+            store.delete_all().map_err(glossary_cmd_error)?;
+            Ok(json!(Vec::<crate::glossary::GlossaryTerm>::new()))
+        }
+
+        "debug_dir_open" => {
+            let library = crate::paths::library(app)
+                .ok_or_else(|| CmdError::Failed(tf(Key::DebugDirMissing, &[])))?;
+            let dir = library.debug_dir();
+            std::fs::create_dir_all(&dir)
+                .map_err(|e| CmdError::Failed(tf(Key::DebugDirCreateFailed, &[&e.to_string()])))?;
+            reveal_in_file_manager(&dir)?;
+            Ok(json!(null))
+        }
 
         "session_clear" => {
             session::clear(app);
@@ -670,6 +1038,23 @@ const SPONSOR_URL: &str = "https://ifdian.net/a/nico2026";
 
 const CONTACT_URL: &str = "mailto:niyongsheng@Outlook.com";
 
+const FRIEND_LINKS: [(&str, &str); 7] = [
+    ("mythpen", "https://mythpen.looplooptech.com"),
+    ("daydreamer", "https://daydreamer.looplooptech.com"),
+    ("copycraft", "https://copycraft.looplooptech.com"),
+    ("pinshell", "https://pinshell.looplooptech.com"),
+    ("moler", "https://moler.looplooptech.com"),
+    ("arcc", "https://niyongsheng.github.io/arcc/"),
+    ("best-load", "https://github.com/niyongsheng/best-load"),
+];
+
+fn friend_link(id: &str) -> Option<&'static str> {
+    FRIEND_LINKS
+        .iter()
+        .find(|(key, _)| *key == id)
+        .map(|(_, url)| *url)
+}
+
 fn export_dir(app: &AppHandle) -> Result<std::path::PathBuf, CmdError> {
     app.path()
         .desktop_dir()
@@ -684,9 +1069,31 @@ fn export_transcript(
 ) -> Result<std::path::PathBuf, CmdError> {
     let segments = app.state::<session::SessionState>().snapshot();
     let p = prefs::load(app);
-    let direction = match p.translate_engine {
-        TranslateEngine::Off => None,
-        _ => Some(direction_label(&p.source_lang, &p.target_lang, p.zh_script)),
+    let translate_enabled = p.translate_engine != TranslateEngine::Off;
+    let target_lang = effective_target_lang(
+        p.translate_engine,
+        p.mt_model_tier,
+        &p.source_lang,
+        &p.target_lang,
+    );
+    let duration_ms = segments
+        .iter()
+        .filter(|s| s.is_persistable())
+        .map(|s| s.end_ms)
+        .max()
+        .unwrap_or(0);
+    let meta = crate::transcript::MarkdownMeta {
+        id: uuid::Uuid::new_v4().to_string(),
+        date: crate::library::now_iso8601(),
+        title: stamp.to_owned(),
+        duration_ms,
+        language: p.source_lang.clone(),
+        target_language: (translate_enabled
+            && crate::config::base_lang(target_lang) != crate::config::base_lang(&p.source_lang))
+        .then(|| target_lang.to_owned()),
+        audio_source: Some(p.audio_source.clone()),
+        asr_engine: Some(p.asr_engine.as_str().to_owned()),
+        translate_engine: Some(p.translate_engine.as_str().to_owned()),
     };
 
     let mut file = dest.to_path_buf();
@@ -694,7 +1101,7 @@ fn export_transcript(
         file.set_extension("md");
     }
 
-    let md = crate::transcript::to_markdown(&segments, stamp, direction.as_deref());
+    let md = crate::transcript::to_markdown(&segments, &meta);
     std::fs::write(&file, md).map_err(|e| {
         CmdError::Failed(tf(
             Key::CmdWriteFailed,
@@ -702,7 +1109,7 @@ fn export_transcript(
         ))
     })?;
 
-    tracing::info!(path = %file.display(), "转写已导出");
+    tracing::info!(path = %file.display(), "transcript exported");
     Ok(file)
 }
 
@@ -748,7 +1155,42 @@ fn reveal_in_file_manager(path: &std::path::Path) -> Result<(), CmdError> {
             &[&path.display().to_string()],
         )));
     }
-    open_with_system(path.as_os_str(), tr(Key::OpenWhatFileManager))
+    let what = tr(Key::OpenWhatFileManager);
+    let failed =
+        |e: std::io::Error| CmdError::Failed(tf(Key::CmdOpenFailed, &[what, &e.to_string()]));
+    let is_dir = path.is_dir();
+    #[cfg(target_os = "macos")]
+    let mut cmd = {
+        let mut cmd = std::process::Command::new("open");
+        if is_dir {
+            cmd.arg(path);
+        } else {
+            cmd.arg("-R").arg(path);
+        }
+        cmd
+    };
+    #[cfg(target_os = "windows")]
+    let mut cmd = {
+        let mut cmd = std::process::Command::new("explorer");
+        if is_dir {
+            cmd.arg(path);
+        } else {
+            cmd.arg(format!("/select,{}", path.display()));
+        }
+        cmd
+    };
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let mut cmd = {
+        let dir = if is_dir {
+            path
+        } else {
+            path.parent().unwrap_or(path)
+        };
+        let mut cmd = std::process::Command::new("xdg-open");
+        cmd.arg(dir);
+        cmd
+    };
+    cmd.spawn().map(|_| ()).map_err(failed)
 }
 
 fn export_logs(app: &AppHandle, src: &std::path::Path) -> Result<std::path::PathBuf, CmdError> {
@@ -756,7 +1198,7 @@ fn export_logs(app: &AppHandle, src: &std::path::Path) -> Result<std::path::Path
     let dest = export_dir(app)?.join(tf(Key::CmdLogsFolderName, &[&stamp]));
     let files = copy_logs(src, &dest)?;
 
-    tracing::info!(from = %src.display(), to = %dest.display(), files, "日志已导出");
+    tracing::info!(from = %src.display(), to = %dest.display(), files, "logs exported");
     Ok(dest)
 }
 
@@ -811,6 +1253,39 @@ fn newest_log_stamp(dir: &std::path::Path) -> Option<String> {
     stamps.pop()
 }
 
+fn library_cmd_error(e: crate::library::LibraryError) -> CmdError {
+    use crate::library::LibraryError as L;
+    match e {
+        L::NotFound(id) => CmdError::BadArgs(tf(Key::LibraryTranscriptMissing, &[&id])),
+        L::InvalidId(id) => CmdError::BadArgs(tf(Key::LibraryEditInvalidId, &[&id])),
+        L::UnknownSpeaker(label) => CmdError::BadArgs(tf(Key::LibraryUnknownSpeaker, &[&label])),
+        L::InvalidSpeakerName(name) => {
+            CmdError::BadArgs(tf(Key::LibraryInvalidSpeakerName, &[&name]))
+        }
+        L::Io(message) => CmdError::Failed(tf(Key::LibraryOperationFailed, &[&message])),
+    }
+}
+
+fn voiceprint_cmd_error(e: crate::voiceprint::VoicePrintError) -> CmdError {
+    use crate::voiceprint::VoicePrintError as V;
+    match e {
+        V::NotFound(id) => CmdError::BadArgs(tf(Key::VoicePrintNotFound, &[&id])),
+        V::InvalidName => CmdError::BadArgs(tf(Key::VoicePrintInvalidName, &[])),
+        V::DuplicateName(name) => CmdError::BadArgs(tf(Key::VoicePrintDuplicateName, &[&name])),
+        V::Io(message) => CmdError::Failed(tf(Key::VoicePrintOperationFailed, &[&message])),
+    }
+}
+
+fn glossary_cmd_error(e: crate::glossary::GlossaryError) -> CmdError {
+    use crate::glossary::GlossaryError as G;
+    match e {
+        G::NotFound(id) => CmdError::BadArgs(tf(Key::GlossaryNotFound, &[&id])),
+        G::Invalid(detail) => CmdError::BadArgs(tf(Key::GlossaryInvalid, &[&detail])),
+        G::Duplicate(source) => CmdError::BadArgs(tf(Key::GlossaryDuplicate, &[&source])),
+        G::Io(message) => CmdError::Failed(tf(Key::GlossaryOperationFailed, &[&message])),
+    }
+}
+
 fn model_cmd_error(e: crate::models::ModelError) -> CmdError {
     use crate::models::ModelError as M;
     match e {
@@ -863,9 +1338,15 @@ fn select_model(app: &AppHandle, id: &str) -> Result<crate::models::status::Mode
                 m.selected = m.id == id;
             }
         }
+        crate::models::ModelKind::Diarization => {
+            return Err(CmdError::BadArgs(tf(
+                Key::CmdUnknownAsrTier,
+                &[&entry.tier],
+            )));
+        }
     }
 
-    tracing::info!(model = %entry.id, "已切换模型（下次开始转写生效）");
+    tracing::info!(model = %entry.id, "model switched (takes effect on next session start)");
     Ok(list)
 }
 
@@ -890,8 +1371,8 @@ fn set_model_dir(
     crate::prefs::update(app, |p| p.models_dir = models_dir.clone()).map_err(CmdError::Failed)?;
 
     match &models_dir {
-        Some(dir) => tracing::info!(dir = %dir, "模型存储位置已更新"),
-        None => tracing::info!("模型存储位置已恢复默认"),
+        Some(dir) => tracing::info!(dir = %dir, "model storage location updated"),
+        None => tracing::info!("model storage location reset to default"),
     }
 
     Ok(crate::models::status::inspect(app))
@@ -995,5 +1476,23 @@ mod tests {
             "http://github.com/niyongsheng/AudioScript"
         ));
         assert!(!is_allowed_link("javascript:alert(1)"));
+    }
+
+    #[test]
+    fn friend_links_resolve_by_id() {
+        assert_eq!(
+            friend_link("daydreamer"),
+            Some("https://daydreamer.looplooptech.com")
+        );
+        assert_eq!(
+            friend_link("best-load"),
+            Some("https://github.com/niyongsheng/best-load")
+        );
+        assert_eq!(
+            friend_link("mythpen"),
+            Some("https://mythpen.looplooptech.com")
+        );
+        assert_eq!(friend_link("unknown"), None);
+        assert_eq!(friend_link("https://evil.example"), None);
     }
 }

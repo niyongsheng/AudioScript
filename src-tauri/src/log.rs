@@ -17,11 +17,16 @@ pub fn init(app: &AppHandle) -> PathBuf {
     let dir = app
         .path()
         .app_log_dir()
-        .inspect_err(|e| eprintln!("无法解析日志目录，回退到 {}：{e}", fallback.display()))
+        .inspect_err(|e| {
+            eprintln!(
+                "failed to resolve log directory, falling back to {}: {e}",
+                fallback.display()
+            )
+        })
         .unwrap_or_else(|_| fallback.clone());
 
     if let Err(e) = std::fs::create_dir_all(&dir) {
-        eprintln!("无法创建日志目录 {}：{e}", dir.display());
+        eprintln!("failed to create log directory {}: {e}", dir.display());
         return dir;
     }
 
@@ -48,7 +53,7 @@ pub fn init(app: &AppHandle) -> PathBuf {
         .try_init();
 
     install_panic_hook();
-    tracing::info!(dir = %dir.display(), "日志已启动");
+    tracing::info!(dir = %dir.display(), "logging started");
     dir
 }
 
@@ -58,7 +63,7 @@ fn install_panic_hook() {
         let thread = std::thread::current();
         tracing::error!(
             thread = thread.name().unwrap_or("unnamed"),
-            "线程 panic：{info}"
+            "thread panicked: {info}"
         );
         default_hook(info);
     }));

@@ -46,7 +46,7 @@ pub async fn check(app: &AppHandle) -> Result<UpdateCheck, String> {
     let current_version = env!("CARGO_PKG_VERSION").to_string();
     match update {
         Some(update) => {
-            tracing::info!(version = %update.version, "发现新版本");
+            tracing::info!(version = %update.version, "new version available");
             Ok(UpdateCheck {
                 current_version,
                 available: true,
@@ -81,7 +81,7 @@ pub async fn install(app: &AppHandle) -> Result<String, String> {
     };
 
     let version = update.version.clone();
-    tracing::info!(version = %version, "开始下载更新");
+    tracing::info!(version = %version, "starting update download");
 
     let handle = app.clone();
     let mut downloaded = 0u64;
@@ -101,6 +101,6 @@ pub async fn install(app: &AppHandle) -> Result<String, String> {
         .await
         .map_err(|e| tf(Key::UpdateInstallFailed, &[&e.to_string()]))?;
 
-    tracing::info!(version = %version, "更新已安装，重启后生效");
+    tracing::info!(version = %version, "update installed; takes effect after restart");
     Ok(version)
 }

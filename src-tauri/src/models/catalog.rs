@@ -59,6 +59,14 @@ pub struct RequiredSpec {
     pub asr: Option<AsrRequired>,
     #[serde(default)]
     pub mt: Option<MtRequired>,
+    #[serde(default)]
+    pub diarization: Option<DiarizationRequired>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct DiarizationRequired {
+    #[serde(default)]
+    pub files: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Default)]
@@ -122,6 +130,7 @@ pub struct ArchiveSpec {
 pub enum ArchiveFormat {
     TarGz,
     TarBz2,
+    Raw,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -209,6 +218,8 @@ impl CatalogEntry {
             "mt-multilingual" => Some(Key::ModelMtMultilingualTitle),
             "mt-lmt-fast" => Some(Key::ModelMtLmtFastTitle),
             "mt-lmt-high" => Some(Key::ModelMtLmtHighTitle),
+            "diarization-segmentation" => Some(Key::ModelDiarizationSegmentationTitle),
+            "diarization-embedding" => Some(Key::ModelDiarizationEmbeddingTitle),
             _ => None,
         };
         match key {
@@ -260,29 +271,40 @@ fn is_language_code(value: &str) -> bool {
 
 pub fn validate(c: &Catalog) -> Result<(), String> {
     if c.version != 1 {
-        return Err(format!("不支持的 catalog 版本 {}", c.version));
+        return Err(format!("unsupported catalog version {}", c.version));
     }
 
     let mut ids = std::collections::HashSet::new();
     for m in &c.models {
         if !ids.insert(m.id.as_str()) {
-            return Err(format!("模型 id 重复：{}", m.id));
+            return Err(format!("duplicate model id: {}", m.id));
         }
         if !is_safe_relative(&m.install.dir) {
-            return Err(format!("模型 {} 的安装目录不安全：{}", m.id, m.install.dir));
+            return Err(format!(
+                "model {} has an unsafe install directory: {}",
+                m.id, m.install.dir
+            ));
         }
+        let raw_archive = m
+            .archive
+            .as_ref()
+            .is_some_and(|archive| archive.format == ArchiveFormat::Raw);
         if !m.bundled
+            && !raw_archive
             && m.install.directions.is_empty()
             && m.install.archive_roots.is_empty()
             && m.install.archive_root.is_none()
         {
-            return Err(format!("模型 {} 既没有方向目录也没有归档根目录", m.id));
+            return Err(format!(
+                "model {} has neither direction directories nor archive roots",
+                m.id
+            ));
         }
         if let Some(asr) = &m.required.asr {
             match asr.format {
                 AsrFormat::Transducer => {
                     if asr.encoder.is_none() || asr.decoder.is_none() || asr.joiner.is_none() {
-                        return Err(format!("模型 {} 缺少 encoder/decoder/joiner", m.id));
+                        return Err(format!("model {} is missing encoder/decoder/joiner", m.id));
                     }
                     for (role, value) in [
                         ("encoder", &asr.encoder),
@@ -290,7 +312,10 @@ pub fn validate(c: &Catalog) -> Result<(), String> {
                         ("joiner", &asr.joiner),
                     ] {
                         if !matches!(value.as_deref(), Some("int8" | "fp32")) {
-                            return Err(format!("模型 {} 的 {role} 精度必须是 int8 或 fp32", m.id));
+                            return Err(format!(
+                                "model {} {role} precision must be int8 or fp32",
+                                m.id
+                            ));
                         }
                     }
                 }
@@ -301,7 +326,7 @@ pub fn validate(c: &Catalog) -> Result<(), String> {
                         || asr.tokenizer_dir.is_none()
                     {
                         return Err(format!(
-                            "模型 {} 缺少 convFrontend/encoder/decoder/tokenizerDir",
+                            "model {} is missing convFrontend/encoder/decoder/tokenizerDir",
                             m.id
                         ));
                     }
@@ -310,14 +335,14 @@ pub fn validate(c: &Catalog) -> Result<(), String> {
         }
         if let Some(mt) = &m.required.mt {
             if mt.files.is_empty() {
-                return Err(format!("模型 {} 没有声明 MT 必需文件", m.id));
+                return Err(format!("model {} does not declare required MT files", m.id));
             }
             if mt.format == MtFormat::Nllb
                 && !(mt.files.iter().any(|f| f == "model.bin")
                     && mt.files.iter().any(|f| f == "tokenizer.json"))
             {
                 return Err(format!(
-                    "模型 {} 的 NLLB 条目必须声明 model.bin 与 tokenizer.json",
+                    "model {} NLLB entry must declare model.bin and tokenizer.json",
                     m.id
                 ));
             }
@@ -329,36 +354,62 @@ pub fn validate(c: &Catalog) -> Result<(), String> {
                     "vocabulary.json",
                 ] {
                     if !mt.files.iter().any(|f| f == required) {
-                        return Err(format!("模型 {} 的 LMT 条目必须声明 {required}", m.id));
+                        return Err(format!("model {} LMT entry must declare {required}", m.id));
                     }
                 }
             }
         }
+        if let Some(diarization) = &m.required.diarization {
+            if diarization.files.is_empty() {
+                return Err(format!(
+                    "model {} does not declare required diarization files",
+                    m.id
+                ));
+            }
+        }
+        if m.kind == super::ModelKind::Diarization && m.required.diarization.is_none() {
+            return Err(format!(
+                "diarization model {} is missing required.diarization",
+                m.id
+            ));
+        }
         if m.multilingual && m.languages.is_empty() {
-            return Err(format!("多语言模型 {} 必须声明 languages", m.id));
+            return Err(format!(
+                "multilingual model {} must declare languages",
+                m.id
+            ));
         }
         if let Some(code) = m.languages.iter().find(|code| !is_language_code(code)) {
-            return Err(format!("模型 {} 的语言代码无效：{code}", m.id));
+            return Err(format!(
+                "model {} has an invalid language code: {code}",
+                m.id
+            ));
         }
         if let Some(profile) = &m.prune_profile {
             if crate::models::extract::PruneProfile::parse(profile).is_none() {
-                return Err(format!("模型 {} 的剪裁方案未知：{profile}", m.id));
+                return Err(format!(
+                    "model {} has an unknown prune profile: {profile}",
+                    m.id
+                ));
             }
         }
         if let Some(archive) = &m.archive {
             if !archive.url.starts_with("https://") {
-                return Err(format!("模型 {} 的下载地址必须是 HTTPS", m.id));
+                return Err(format!("model {} download URL must use HTTPS", m.id));
             }
             if m.downloadable {
                 if !is_sha256(&archive.sha256) {
-                    return Err(format!("模型 {} 的 SHA-256 未填写或格式错误", m.id));
+                    return Err(format!("model {} SHA-256 is missing or malformed", m.id));
                 }
                 if archive.size_bytes == 0 || archive.max_extracted_bytes == 0 {
-                    return Err(format!("模型 {} 的归档体积未填写", m.id));
+                    return Err(format!("model {} archive size is missing", m.id));
                 }
             }
         } else if m.downloadable {
-            return Err(format!("模型 {} 标记为可下载但没有归档信息", m.id));
+            return Err(format!(
+                "model {} is marked downloadable but has no archive info",
+                m.id
+            ));
         }
     }
 
@@ -370,6 +421,8 @@ pub fn validate(c: &Catalog) -> Result<(), String> {
         (ModelKind::Asr, "qwen3"),
         (ModelKind::Mt, "base"),
         (ModelKind::Mt, "multilingual"),
+        (ModelKind::Diarization, "segmentation"),
+        (ModelKind::Diarization, "embedding"),
     ] {
         let count = c
             .models
@@ -378,7 +431,7 @@ pub fn validate(c: &Catalog) -> Result<(), String> {
             .count();
         if count != 1 {
             return Err(format!(
-                "{}/{} 档必须恰好有一个模型（当前 {count}）",
+                "{}/{} tier must have exactly one model (currently {count})",
                 kind.as_str(),
                 tier
             ));

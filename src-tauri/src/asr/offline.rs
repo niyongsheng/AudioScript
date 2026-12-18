@@ -283,6 +283,88 @@ impl Qwen3OfflineAdapter {
     }
 }
 
+fn build_recognizer(
+    dir: &Path,
+    entry: &'static CatalogEntry,
+) -> Result<OfflineRecognizer, AsrError> {
+    let req = entry
+        .required
+        .asr
+        .as_ref()
+        .expect("catalog validation guarantees required.asr for the qwen3 tier");
+
+    let conv_frontend = dir.join(
+        req.conv_frontend
+            .as_deref()
+            .expect("catalog validation guarantees convFrontend"),
+    );
+    let encoder = dir.join(
+        req.encoder
+            .as_deref()
+            .expect("catalog validation guarantees encoder"),
+    );
+    let decoder = dir.join(
+        req.decoder
+            .as_deref()
+            .expect("catalog validation guarantees decoder"),
+    );
+    let tokenizer = dir.join(
+        req.tokenizer_dir
+            .as_deref()
+            .expect("catalog validation guarantees tokenizerDir"),
+    );
+
+    Qwen3OfflineAdapter::require(&conv_frontend, Path::is_file)?;
+    Qwen3OfflineAdapter::require(&encoder, Path::is_file)?;
+    Qwen3OfflineAdapter::require(&decoder, Path::is_file)?;
+    Qwen3OfflineAdapter::require(&tokenizer, Path::is_dir)?;
+
+    let mut config = OfflineRecognizerConfig::default();
+    config.model_config.qwen3_asr = OfflineQwen3ASRModelConfig {
+        conv_frontend: Some(conv_frontend.to_string_lossy().into_owned()),
+        encoder: Some(encoder.to_string_lossy().into_owned()),
+        decoder: Some(decoder.to_string_lossy().into_owned()),
+        tokenizer: Some(tokenizer.to_string_lossy().into_owned()),
+        max_new_tokens: 256,
+        ..Default::default()
+    };
+    config.model_config.provider = Some("cpu".into());
+    config.model_config.num_threads = 2;
+
+    OfflineRecognizer::create(&config).ok_or_else(|| {
+        AsrError::ModelLoad(tf(
+            Key::AsrOfflineRecognizerNone,
+            &[&dir.display().to_string()],
+        ))
+    })
+}
+
+pub struct Qwen3SliceDecoder {
+    recognizer: OfflineRecognizer,
+}
+
+impl Qwen3SliceDecoder {
+    pub fn new(cfg: &AsrConfig, entry: &'static CatalogEntry) -> Result<Self, AsrError> {
+        let dir = cfg
+            .model_dir
+            .as_ref()
+            .ok_or_else(|| AsrError::InvalidConfig(tr(Key::AsrModelDirNotSet).into()))?;
+        Ok(Self {
+            recognizer: build_recognizer(Path::new(dir), entry)?,
+        })
+    }
+
+    pub fn transcribe(&self, samples: &[f32]) -> Result<String, AsrError> {
+        let stream = self.recognizer.create_stream();
+        stream.accept_waveform(TARGET_SAMPLE_RATE as i32, samples);
+        self.recognizer.decode(&stream);
+        Ok(stream
+            .get_result()
+            .map(|result| result.text)
+            .unwrap_or_default())
+    }
+}
+
 impl AsrEngine for Qwen3OfflineAdapter {
     fn init(&mut self, cfg: &AsrConfig) -> Result<(), AsrError> {
         let dir = cfg
@@ -290,50 +372,8 @@ impl AsrEngine for Qwen3OfflineAdapter {
             .as_ref()
             .ok_or_else(|| AsrError::InvalidConfig(tr(Key::AsrModelDirNotSet).into()))?;
         let dir = Path::new(dir);
-        let req = self
-            .entry
-            .required
-            .asr
-            .as_ref()
-            .expect("目录校验保证 qwen3 档包含 required.asr");
-
-        let conv_frontend = dir.join(
-            req.conv_frontend
-                .as_deref()
-                .expect("目录校验保证 convFrontend"),
-        );
-        let encoder = dir.join(req.encoder.as_deref().expect("目录校验保证 encoder"));
-        let decoder = dir.join(req.decoder.as_deref().expect("目录校验保证 decoder"));
-        let tokenizer = dir.join(
-            req.tokenizer_dir
-                .as_deref()
-                .expect("目录校验保证 tokenizerDir"),
-        );
-
-        Self::require(&conv_frontend, Path::is_file)?;
-        Self::require(&encoder, Path::is_file)?;
-        Self::require(&decoder, Path::is_file)?;
-        Self::require(&tokenizer, Path::is_dir)?;
         Self::require(&self.vad_path, Path::is_file)?;
-
-        let mut config = OfflineRecognizerConfig::default();
-        config.model_config.qwen3_asr = OfflineQwen3ASRModelConfig {
-            conv_frontend: Some(conv_frontend.to_string_lossy().into_owned()),
-            encoder: Some(encoder.to_string_lossy().into_owned()),
-            decoder: Some(decoder.to_string_lossy().into_owned()),
-            tokenizer: Some(tokenizer.to_string_lossy().into_owned()),
-            max_new_tokens: 256,
-            ..Default::default()
-        };
-        config.model_config.provider = Some("cpu".into());
-        config.model_config.num_threads = 2;
-
-        let recognizer = OfflineRecognizer::create(&config).ok_or_else(|| {
-            AsrError::ModelLoad(tf(
-                Key::AsrOfflineRecognizerNone,
-                &[&dir.display().to_string()],
-            ))
-        })?;
+        let recognizer = build_recognizer(dir, self.entry)?;
 
         let vad_config = VadModelConfig {
             silero_vad: SileroVadModelConfig {

@@ -205,7 +205,7 @@ pub fn track_at(app: &AppHandle, detail: Detail, event: &str, props: Option<Valu
         return;
     }
     if let Err(e) = app.track_event(event, props) {
-        tracing::debug!(event, "统计事件入队失败：{e}");
+        tracing::debug!(event, "failed to enqueue analytics event: {e}");
     }
 }
 

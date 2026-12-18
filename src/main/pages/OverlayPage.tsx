@@ -148,6 +148,18 @@ export function OverlayPage() {
           }
         />
         <SettingsRow
+          icon="voices"
+          title={t('overlay.showSpeaker')}
+          description={t('overlay.showSpeakerDescription')}
+          control={
+            <Switch
+              label={t('overlay.showSpeaker')}
+              checked={overlayCfg.showSpeaker}
+              onChange={(v) => void updateOverlay({ showSpeaker: v })}
+            />
+          }
+        />
+        <SettingsRow
           icon="translate"
           title={t('overlay.maxLines')}
           description={t('overlay.maxLinesDescription')}

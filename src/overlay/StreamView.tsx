@@ -21,6 +21,7 @@ interface Props {
   fontColor: string
   opacity: number
   bgColor: string
+  showSpeaker: boolean
   glow: boolean
   glowSpeed: number
   glowWidth: number
@@ -33,6 +34,7 @@ export function StreamView({
   fontColor,
   opacity,
   bgColor,
+  showSpeaker,
   glow,
   glowSpeed,
   glowWidth,
@@ -94,7 +96,9 @@ export function StreamView({
               {t('overlayWindow.waiting')}
             </p>
           ) : (
-            segments.map((s, i) => <BilingualSegment key={s.id} seg={s} active={i === segments.length - 1} />)
+            segments.map((s, i) => (
+              <BilingualSegment key={s.id} seg={s} active={i === segments.length - 1} showSpeaker={showSpeaker} />
+            ))
           )}
         </div>
       </div>
@@ -104,7 +108,15 @@ export function StreamView({
   )
 }
 
-const BilingualSegment = memo(function BilingualSegment({ seg, active }: { seg: TranscriptSegment; active: boolean }) {
+const BilingualSegment = memo(function BilingualSegment({
+  seg,
+  active,
+  showSpeaker,
+}: {
+  seg: TranscriptSegment
+  active: boolean
+  showSpeaker: boolean
+}) {
   const { t } = useI18n()
   const isPartial = seg.state === SegmentState.Partial
   const [shown, setShown] = useState(seg.text)
@@ -168,6 +180,7 @@ const BilingualSegment = memo(function BilingualSegment({ seg, active }: { seg: 
           opacity: isPartial ? PARTIAL_OPACITY : SOURCE_OPACITY,
         }}
       >
+        {showSpeaker && seg.speaker && <span className="me-1 font-semibold">{seg.speaker}:</span>}
         {text}
         {isPartial && active && <Caret />}
       </p>

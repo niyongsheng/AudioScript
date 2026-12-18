@@ -448,7 +448,6 @@ export const ko: Partial<Messages> = {
   'about.sponsorDescription': 'AudioScript가 도움이 되었다면 Afdian에서 향후 개발을 후원할 수 있습니다.',
   'about.afdian': 'Afdian',
   'about.licensesGroup': '오픈 소스 라이선스',
-  'about.modelsLicenses': '모델 및 라이선스',
   'about.licenseFooter':
     '이 프로젝트는 OPUS-MT 가중치를 CTranslate2 int8로, SentencePiece 어휘를 tokenizer JSON으로 변환합니다. 학습 데이터는 변경되지 않았습니다.',
   'about.modelLicense': '모델 라이선스',

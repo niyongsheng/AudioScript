@@ -17,9 +17,10 @@ interface Props<Id extends string> {
   onNavigate: (id: Id) => void
   brand?: ReactNode
   header: ReactNode
+  footer?: ReactNode
 }
 
-export function Sidebar<Id extends string>({ items, current, onNavigate, brand, header }: Props<Id>) {
+export function Sidebar<Id extends string>({ items, current, onNavigate, brand, header, footer }: Props<Id>) {
   return (
     <nav className="flex w-52 shrink-0 flex-col bg-[var(--color-surface-sidebar)]">
       <TitleBarSpacer />
@@ -51,6 +52,8 @@ export function Sidebar<Id extends string>({ items, current, onNavigate, brand, 
           )
         })}
       </ul>
+
+      {footer && <div className="shrink-0 px-2 pb-2">{footer}</div>}
     </nav>
   )
 }

@@ -51,7 +51,7 @@ impl Translator for MockTranslator {
         self.seen += 1;
         if self.fail_every > 0 && self.seen.is_multiple_of(self.fail_every) {
             return Err(TranslateError::Internal(format!(
-                "（第 {} 句，模拟失败）",
+                "(simulated failure on sentence {})",
                 self.seen
             )));
         }

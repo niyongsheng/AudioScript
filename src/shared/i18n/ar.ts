@@ -442,7 +442,6 @@ export const ar: Partial<Messages> = {
   'about.sponsorDescription': 'إذا كان AudioScript مفيدًا لك، يمكنك دعم التطوير المستقبلي على Afdian.',
   'about.afdian': 'Afdian',
   'about.licensesGroup': 'تراخيص المصادر المفتوحة',
-  'about.modelsLicenses': 'النماذج والتراخيص',
   'about.licenseFooter':
     'يحوّل هذا المشروع أوزان OPUS-MT إلى CTranslate2 int8 ومفردات SentencePiece إلى tokenizer JSON؛ بيانات التدريب لا تتغير.',
   'about.modelLicense': 'تراخيص النماذج',

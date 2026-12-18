@@ -5,6 +5,8 @@ description = "AudioScript 声稿 — 离线优先语音转写，带悬浮流式
 authors = ["Nico"]
 license = "MIT"
 edition = "2021"
+# tauri dev 用 `cargo run --no-default-features`，多 bin 时须指定默认 bin
+default-run = "AudioScript"
 # tauri-plugin-single-instance / global-shortcut 要求 >= 1.90
 rust-version = "1.90"
 
@@ -17,6 +19,10 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 [[bin]]
 name = "AudioScript"
 path = "src/main.rs"
+
+[[bin]]
+name = "audioscript-bench"
+path = "src/bench.rs"
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
@@ -55,6 +61,16 @@ anyhow = "1"
 
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# 转写库 frontmatter 的本地日期时间（含时区偏移）
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+# 删除转写时把文件移入系统废纸篓/回收站
+trash = "5"
+# 本地录音导入解码（MP3 / AAC / M4A / FLAC / WAV / OGG 等，纯 Rust、离线）
+symphonia = { version = "0.5.4", features = ["mp3", "aac", "alac", "isomp4", "aiff", "caf"] }
+# 录音导入与 Windows 多声道麦克风共用的重采样
+rubato = "3"
+# 词汇语言识别（文本投票），离线、纯 Rust；口音不影响文本判定
+whatlang = "0.18"
 thiserror = "2"
 tokio = { version = "1", features = ["sync", "time"] }
 
@@ -171,7 +187,6 @@ windows-sys = { version = "0.59", features = [
 # flexaudio 的麦克风后端只接受 1~2 声道；多声道阵列（如 Intel 智音）由 audio/windows_mic.rs
 # 用 cpal 按原生格式采集后自己下混，因此这里需要直接依赖 cpal / rubato / rtrb。
 cpal = "0.16"
-rubato = "3"
 rtrb = "0.3"
 # Windows 的系统代理在注册表里，ureq 的 proxy-from-env 读不到。
 winreg = "0.56"

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { hotkeyLabel } from '@/shared/hotkeys'
 import { useI18n } from '@/shared/i18n'
 import { openSystemSettings } from '@/shared/ipc'
+import { displayNameFormatter } from '@/shared/languages'
 import { isMacOS } from '@/shared/platform'
 import { TaskStatus } from '@/shared/types'
 import { Alert } from '@/ui/Alert'
@@ -15,13 +16,14 @@ import { DeviceFallbackToast } from './DeviceFallbackToast'
 import { navItems, type PageId } from './navigation'
 import { AboutPage } from './pages/AboutPage'
 import { AudioPage } from './pages/AudioPage'
+import { DictionaryPage } from './pages/DictionaryPage'
 import { GeneralPage } from './pages/GeneralPage'
 import { ModelsPage } from './pages/ModelsPage'
 import { OverlayPage } from './pages/OverlayPage'
 import { TranscribePage } from './pages/TranscribePage'
 import { TranslatePage } from './pages/TranslatePage'
 import { StoreProvider, useStore } from './store'
-import { UpdateToast } from './UpdateToast'
+import { UpdateNotice } from './UpdateNotice'
 import { WelcomeGate } from './WelcomeGate'
 import { SEEN_VERSION_KEY, WhatsNew, type WhatsNewFeature, whatsNewFor } from './WhatsNew'
 
@@ -101,7 +103,14 @@ function Shell() {
 
   return (
     <main className="flex h-full">
-      <Sidebar items={items} current={page} onNavigate={setPage} brand={<Brand />} header={<PrimaryActionSlot />} />
+      <Sidebar
+        items={items}
+        current={page}
+        onNavigate={setPage}
+        brand={<Brand />}
+        header={<PrimaryActionSlot />}
+        footer={<UpdateNotice hidden={page === 'about'} />}
+      />
 
       <section className="flex min-w-0 flex-1 flex-col bg-[var(--color-surface-0)]">
         <TitleBarSpacer />
@@ -129,20 +138,21 @@ function Shell() {
         </footer>
       </section>
 
-      <UpdateToast hidden={page === 'about'} />
       <DeviceFallbackToast hidden={page === 'about'} />
     </main>
   )
 }
 
 function PrimaryActionSlot() {
-  const { status, pending, activeDevice, toggleSession } = useStore()
+  const { status, pending, activeDevice, recordMode, toggleSession } = useStore()
   return (
     <PrimaryAction
       capturing={status === TaskStatus.Capturing}
       pending={pending}
       activeDevice={activeDevice}
+      recording={recordMode}
       onToggle={() => void toggleSession()}
+      onRecordToggle={() => void toggleSession({ recordAudio: true })}
     />
   )
 }
@@ -162,6 +172,8 @@ function PageSwitch({ page, onOpenPermissions, focusPermissions, onFocusPermissi
       return <AudioPage onOpenPermissions={onOpenPermissions} />
     case 'translate':
       return <TranslatePage />
+    case 'dictionary':
+      return <DictionaryPage />
     case 'overlay':
       return <OverlayPage />
     case 'general':
@@ -181,7 +193,7 @@ interface AlertsProps {
 }
 
 function Alerts({ page, onOpenPermissions, onOpenTranslate, onOpenAudio }: AlertsProps) {
-  const { t } = useI18n()
+  const { locale, t } = useI18n()
   const {
     error,
     errorSettingsPane,
@@ -190,6 +202,8 @@ function Alerts({ page, onOpenPermissions, onOpenTranslate, onOpenAudio }: Alert
     audio,
     languageMismatch,
     setLanguageMismatch,
+    echoRisk,
+    setEchoRisk,
     status,
     permissionError,
     setPermissionError,
@@ -197,11 +211,13 @@ function Alerts({ page, onOpenPermissions, onOpenTranslate, onOpenAudio }: Alert
 
   const [dismissedHotkeys, setDismissedHotkeys] = useState<string | null>(null)
   const [silentDismissed, setSilentDismissed] = useState(false)
+  const displayName = useMemo(() => displayNameFormatter(locale), [locale])
 
   const hotkeyKey = hotkeyProblems.map((h) => `${h.accelerator}:${h.id}`).join('|')
   const showHotkeys = hotkeyProblems.length > 0 && dismissedHotkeys !== hotkeyKey
   const silentNow = Boolean(audio?.silent && audio.segments === 0 && status === TaskStatus.Capturing)
-  const showMismatch = languageMismatch && status === TaskStatus.Capturing
+  const showMismatch = languageMismatch !== null && status === TaskStatus.Capturing
+  const showEcho = echoRisk && status === TaskStatus.Capturing && page !== 'audio'
   const showSilent = silentNow && !silentDismissed && page !== 'audio'
 
   useEffect(() => {
@@ -212,7 +228,7 @@ function Alerts({ page, onOpenPermissions, onOpenTranslate, onOpenAudio }: Alert
     if (!silentNow) setSilentDismissed(false)
   }, [silentNow])
 
-  const hasAlerts = Boolean(error) || Boolean(permissionError) || showMismatch || showHotkeys || showSilent
+  const hasAlerts = Boolean(error) || Boolean(permissionError) || showMismatch || showEcho || showHotkeys || showSilent
 
   if (!hasAlerts) return null
 
@@ -256,7 +272,7 @@ function Alerts({ page, onOpenPermissions, onOpenTranslate, onOpenAudio }: Alert
         <Alert
           tone="warn"
           title={t('app.languageMismatch')}
-          onDismiss={() => setLanguageMismatch(false)}
+          onDismiss={() => setLanguageMismatch(null)}
           actions={
             page !== 'translate' && (
               <Button size="sm" onClick={onOpenTranslate}>
@@ -265,7 +281,24 @@ function Alerts({ page, onOpenPermissions, onOpenTranslate, onOpenAudio }: Alert
             )
           }
         >
-          {t('app.languageMismatchDetail')}
+          {languageMismatch?.detected
+            ? t('app.languageMismatchDetected', { language: displayName(languageMismatch.detected) })
+            : t('app.languageMismatchRate')}
+        </Alert>
+      )}
+
+      {showEcho && (
+        <Alert
+          tone="warn"
+          title={t('app.echoRiskTitle')}
+          onDismiss={() => setEchoRisk(false)}
+          actions={
+            <Button size="sm" onClick={onOpenAudio}>
+              {t('app.echoRiskGo')}
+            </Button>
+          }
+        >
+          {t('app.echoRiskDetail')}
         </Alert>
       )}
 

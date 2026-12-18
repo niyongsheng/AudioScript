@@ -19,7 +19,7 @@ impl MarianTokenizer {
     fn load(dir: &Path) -> Result<Self, TranslateError> {
         let load = |f: &str| {
             HfTokenizer::from_file(dir.join(f))
-                .map_err(|e| TranslateError::ModelLoad(format!("{}/{f}：{e}", dir.display())))
+                .map_err(|e| TranslateError::ModelLoad(format!("{}/{f}: {e}", dir.display())))
         };
         Ok(Self {
             source: load(SOURCE_TOKENIZER)?,
@@ -61,11 +61,11 @@ impl Direction {
             Self::EnZh => dirs
                 .first()
                 .map(String::as_str)
-                .expect("catalog 缺少 en→zh 方向目录"),
+                .expect("catalog missing en->zh direction directory"),
             Self::ZhEn => dirs
                 .get(1)
                 .map(String::as_str)
-                .expect("catalog 缺少 zh→en 方向目录"),
+                .expect("catalog missing zh->en direction directory"),
         }
     }
 
@@ -149,7 +149,7 @@ impl Translator for LocalNmt {
 
         let tok = MarianTokenizer::load(&dir)?;
         let engine = ct2rs::Translator::with_tokenizer(&dir, tok, &config)
-            .map_err(|e| TranslateError::ModelLoad(format!("{}：{e}", dir.display())))?;
+            .map_err(|e| TranslateError::ModelLoad(format!("{}: {e}", dir.display())))?;
 
         self.engine = Some(engine);
 
@@ -158,7 +158,7 @@ impl Translator for LocalNmt {
             Direction::ZhEn => "你好",
         };
         if let Err(e) = self.translate(warm) {
-            tracing::warn!("翻译引擎预热返回异常（忽略）：{e}");
+            tracing::warn!("translation engine warmup returned an error (ignored): {e}");
         }
 
         Ok(())

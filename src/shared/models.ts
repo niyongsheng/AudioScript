@@ -11,6 +11,8 @@ const TITLE_KEYS: Record<string, MessageKey> = {
   'mt-multilingual': 'models.modelMtMultilingualTitle',
   'mt-lmt-fast': 'models.modelMtLmtFastTitle',
   'mt-lmt-high': 'models.modelMtLmtHighTitle',
+  'diarization-segmentation': 'models.modelDiarizationSegmentationTitle',
+  'diarization-embedding': 'models.modelDiarizationEmbeddingTitle',
 }
 
 const LANGUAGE_KEYS: Record<string, MessageKey> = {

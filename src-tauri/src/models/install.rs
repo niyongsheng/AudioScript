@@ -158,7 +158,7 @@ pub fn start_download(app: &AppHandle, model_id: &str) -> Result<String, ModelEr
         ));
     }
 
-    tracing::info!(model = model_id, job = %job_id, "模型下载已开始");
+    tracing::info!(model = model_id, job = %job_id, "model download started");
     Ok(job_id)
 }
 
@@ -233,6 +233,10 @@ fn is_installed_complete(app: &AppHandle, entry: &CatalogEntry) -> bool {
             .and_then(|resolved| paths::missing_mt_files(&resolved.path, entry))
             .map(|missing| missing.is_empty())
             .unwrap_or(false),
+        ModelKind::Diarization => paths::locate_diarization(&roots, entry)
+            .and_then(|resolved| paths::missing_diarization_files(&resolved.path, entry))
+            .map(|missing| missing.is_empty())
+            .unwrap_or(false),
     }
 }
 
@@ -240,6 +244,9 @@ fn missing_files(root: &Path, entry: &CatalogEntry) -> Result<Vec<String>, Model
     match entry.kind {
         ModelKind::Asr => paths::missing_asr_files(root, entry).map_err(ModelError::Internal),
         ModelKind::Mt => paths::missing_mt_files(root, entry).map_err(ModelError::Internal),
+        ModelKind::Diarization => {
+            paths::missing_diarization_files(root, entry).map_err(ModelError::Internal)
+        }
     }
 }
 
@@ -344,7 +351,7 @@ fn run_install(
         std::fs::remove_dir_all(&old).ok();
     }
 
-    tracing::info!(model = %entry.id, dir = %final_dir.display(), "模型安装完成");
+    tracing::info!(model = %entry.id, dir = %final_dir.display(), "model installed");
     Ok(())
 }
 
@@ -397,6 +404,7 @@ pub fn remove_model(app: &AppHandle, model_id: &str) -> Result<(), ModelError> {
     let selected = match entry.kind {
         ModelKind::Asr => AsrModelTier::parse(&entry.tier) == Some(prefs.asr_model_tier),
         ModelKind::Mt => MtModelTier::parse(&entry.tier) == Some(prefs.mt_model_tier),
+        ModelKind::Diarization => false,
     };
     if selected {
         return Err(ModelError::Selected);
@@ -418,7 +426,7 @@ pub fn remove_model(app: &AppHandle, model_id: &str) -> Result<(), ModelError> {
         let dir = root.join(entry.installed_dir());
         if dir.exists() {
             std::fs::remove_dir_all(&dir)?;
-            tracing::info!(model = %entry.id, dir = %dir.display(), "模型已删除");
+            tracing::info!(model = %entry.id, dir = %dir.display(), "model removed");
         }
     }
 
@@ -431,8 +439,12 @@ pub fn cleanup_stale(app: &AppHandle) {
             let dir = root.join(name);
             if dir.exists() {
                 match std::fs::remove_dir_all(&dir) {
-                    Ok(()) => tracing::debug!(path = %dir.display(), "已清理模型临时目录"),
-                    Err(e) => tracing::warn!(path = %dir.display(), "清理模型临时目录失败：{e}"),
+                    Ok(()) => {
+                        tracing::debug!(path = %dir.display(), "cleaned up model temp directory")
+                    }
+                    Err(e) => {
+                        tracing::warn!(path = %dir.display(), "failed to clean up model temp directory: {e}")
+                    }
                 }
             }
         }

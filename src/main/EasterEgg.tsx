@@ -46,7 +46,7 @@ function pickColor(): string {
 }
 
 function emitBloom(): void {
-  emit(EVENT.eggBloom).catch((e) => console.error('彩蛋事件发送失败', e))
+  emit(EVENT.eggBloom).catch((e) => console.error('failed to send easter egg event', e))
 }
 
 function makeParticles(): Particle[] {

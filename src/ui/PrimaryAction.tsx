@@ -9,7 +9,9 @@ interface Props {
   capturing: boolean
   pending: boolean
   activeDevice: string | null
+  recording: boolean
   onToggle: () => void
+  onRecordToggle: () => void
 }
 
 const GLIDE = 9
@@ -69,7 +71,7 @@ const WEDGE_SHARP: CSSProperties = {
 }
 
 function useGlowFollow() {
-  const ref = useRef<HTMLButtonElement>(null)
+  const ref = useRef<HTMLDivElement>(null)
   const s = useRef({ a: MASK_START, r: WHEEL_START, target: MASK_START, raf: 0, last: 0 })
 
   const glide = useCallback((now: number) => {
@@ -95,7 +97,7 @@ function useGlowFollow() {
   }, [])
 
   const onPointerMove = useCallback(
-    (e: React.PointerEvent<HTMLButtonElement>) => {
+    (e: React.PointerEvent<HTMLDivElement>) => {
       const el = ref.current
       if (!el) return
       const st = s.current
@@ -136,10 +138,32 @@ function useElapsed(capturing: boolean): number {
   return elapsed
 }
 
-export function PrimaryAction({ capturing, pending, activeDevice, onToggle }: Props) {
+export function PrimaryAction({ capturing, pending, activeDevice, recording, onToggle, onRecordToggle }: Props) {
   const { t } = useI18n()
   const { ref, onPointerMove } = useGlowFollow()
   const elapsed = useElapsed(capturing)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const menuRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (capturing || pending) setMenuOpen(false)
+  }, [capturing, pending])
+
+  useEffect(() => {
+    if (!menuOpen) return
+    const onPointerDown = (event: PointerEvent) => {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) setMenuOpen(false)
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMenuOpen(false)
+    }
+    window.addEventListener('pointerdown', onPointerDown)
+    window.addEventListener('keydown', onKeyDown)
+    return () => {
+      window.removeEventListener('pointerdown', onPointerDown)
+      window.removeEventListener('keydown', onKeyDown)
+    }
+  }, [menuOpen])
 
   const state = pending
     ? { label: capturing ? t('action.stopping') : t('action.starting'), dot: 'bg-[var(--color-warn)] animate-pulse' }
@@ -149,59 +173,110 @@ export function PrimaryAction({ capturing, pending, activeDevice, onToggle }: Pr
 
   return (
     <div className="space-y-2">
-      <button
-        ref={ref}
-        type="button"
-        onClick={onToggle}
-        onPointerMove={onPointerMove}
-        disabled={pending}
-        className={cn(
-          'group relative flex w-full items-center justify-center rounded-full px-3 py-2',
-          'font-medium text-sm transition disabled:cursor-not-allowed disabled:opacity-50',
-          'duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)]',
-          'motion-reduce:transition-none',
-          !capturing && 'hover:-translate-y-[0.5px] hover:scale-[1.01] hover:shadow-[0_4px_12px_rgb(0_0_0/0.22)]',
-          !capturing && 'disabled:hover:translate-y-0 disabled:hover:scale-100 disabled:hover:shadow-none',
-          !capturing &&
-            'motion-reduce:hover:translate-y-0 motion-reduce:hover:scale-100 motion-reduce:hover:shadow-none',
-          'text-[var(--color-accent-ink)]',
-        )}
-      >
-        {!capturing && (
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 rounded-[inherit] opacity-40 transition-opacity duration-300 group-hover:opacity-100"
-          >
-            <span style={BLUR}>
-              <span style={CLIP}>
-                <span style={WEDGE_SOFT}>
-                  <span style={WHEEL} />
-                </span>
-              </span>
-            </span>
-            <span style={BLUR}>
-              <span style={CLIP}>
-                <span style={WEDGE_SHARP}>
-                  <span style={WHEEL} />
-                </span>
-              </span>
-            </span>
-          </span>
-        )}
-        <span
-          aria-hidden="true"
+      <div ref={menuRef} className="relative">
+        <div
+          ref={ref}
+          onPointerMove={onPointerMove}
           className={cn(
-            'absolute inset-0 rounded-[inherit]',
-            capturing ? 'bg-[var(--color-danger)]' : 'bg-[var(--color-success)]',
+            'group relative flex w-full items-stretch rounded-full transition',
+            'duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)]',
+            'motion-reduce:transition-none',
+            !capturing && 'hover:-translate-y-[0.5px] hover:scale-[1.01] hover:shadow-[0_4px_12px_rgb(0_0_0/0.22)]',
+            !capturing &&
+              'motion-reduce:hover:translate-y-0 motion-reduce:hover:scale-100 motion-reduce:hover:shadow-none',
+            pending && 'opacity-50',
+            'text-[var(--color-accent-ink)]',
           )}
         >
-          <span className="absolute inset-0 rounded-[inherit] bg-[linear-gradient(to_bottom,rgba(255,255,255,0.18),rgba(255,255,255,0.04)_42%,rgba(0,0,0,0.08))] opacity-0 transition-opacity duration-200 group-hover:opacity-100" />
-        </span>
-        <span className="relative flex items-center justify-center gap-1.5">
-          {pending ? <Spinner size={14} /> : <Icon name={capturing ? 'stop' : 'play'} size={14} />}
-          {pending ? state.label : capturing ? t('action.stop') : t('action.start')}
-        </span>
-      </button>
+          {!capturing && (
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 rounded-[inherit] opacity-40 transition-opacity duration-300 group-hover:opacity-100"
+            >
+              <span style={BLUR}>
+                <span style={CLIP}>
+                  <span style={WEDGE_SOFT}>
+                    <span style={WHEEL} />
+                  </span>
+                </span>
+              </span>
+              <span style={BLUR}>
+                <span style={CLIP}>
+                  <span style={WEDGE_SHARP}>
+                    <span style={WHEEL} />
+                  </span>
+                </span>
+              </span>
+            </span>
+          )}
+          <span
+            aria-hidden="true"
+            className={cn(
+              'absolute inset-0 rounded-[inherit]',
+              capturing ? 'bg-[var(--color-danger)]' : 'bg-[var(--color-success)]',
+            )}
+          >
+            <span className="absolute inset-0 rounded-[inherit] bg-[linear-gradient(to_bottom,rgba(255,255,255,0.18),rgba(255,255,255,0.04)_42%,rgba(0,0,0,0.08))] opacity-0 transition-opacity duration-200 group-hover:opacity-100" />
+          </span>
+          <button
+            type="button"
+            onClick={onToggle}
+            disabled={pending}
+            className="relative flex min-w-0 flex-1 items-center justify-center rounded-s-full px-3 py-2 font-medium text-sm disabled:cursor-not-allowed"
+          >
+            <span className="relative flex items-center justify-center gap-1.5">
+              {pending ? <Spinner size={14} /> : <Icon name={capturing ? 'stop' : 'play'} size={14} />}
+              {pending ? state.label : capturing ? t('action.stop') : t('action.start')}
+            </span>
+          </button>
+          {!capturing && (
+            <>
+              <span aria-hidden="true" className="relative my-2 w-px shrink-0 bg-white/25" />
+              <button
+                type="button"
+                aria-label={t('action.moreStartOptions')}
+                aria-haspopup="menu"
+                aria-expanded={menuOpen}
+                disabled={pending}
+                onClick={() => setMenuOpen((open) => !open)}
+                className="relative flex w-8 shrink-0 items-center justify-center rounded-e-full px-1 transition hover:bg-black/10 disabled:cursor-not-allowed"
+              >
+                <Icon name="chevronDown" size={13} strokeWidth={2.25} />
+              </button>
+            </>
+          )}
+        </div>
+        {menuOpen && !capturing && (
+          <div
+            role="menu"
+            className="absolute end-0 top-full z-50 mt-1 w-32 rounded-[var(--radius-panel)] border border-[var(--color-border-subtle)] bg-[var(--color-surface-1)] p-1 shadow-[0_12px_32px_rgb(0_0_0/0.25)]"
+          >
+            <button
+              role="menuitem"
+              type="button"
+              onClick={() => {
+                setMenuOpen(false)
+                onToggle()
+              }}
+              className="flex w-full items-center justify-between gap-2 rounded px-2 py-1.5 text-start font-medium text-[var(--color-ink-0)] text-xs transition hover:bg-[var(--color-surface-2)]"
+            >
+              <span>{t('action.startPlain')}</span>
+              <Icon name="check" size={12} strokeWidth={2.25} />
+            </button>
+            <button
+              role="menuitem"
+              type="button"
+              onClick={() => {
+                setMenuOpen(false)
+                onRecordToggle()
+              }}
+              className="block w-full rounded px-2 py-1.5 text-start font-medium text-[var(--color-ink-0)] text-xs transition hover:bg-[var(--color-surface-2)]"
+            >
+              {t('action.startMeeting')}
+            </button>
+          </div>
+        )}
+      </div>
 
       <p className="flex items-center gap-1.5 px-0.5 text-[var(--color-ink-2)] text-[0.7rem]">
         <span aria-hidden="true" className={cn('inline-block size-1.5 shrink-0 rounded-full', state.dot)} />
@@ -211,7 +286,10 @@ export function PrimaryAction({ capturing, pending, activeDevice, onToggle }: Pr
             <span aria-hidden="true" className="shrink-0 opacity-60">
               ·
             </span>
-            <span className="truncate">{state.label}</span>
+            <span className="truncate">
+              {state.label}
+              {recording ? ` · ${t('action.recording')}` : ''}
+            </span>
           </>
         ) : (
           <span className="truncate">{state.label}</span>

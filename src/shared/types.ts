@@ -54,6 +54,30 @@ export interface DeviceFallbackEvent {
 	actual: string;
 }
 
+export interface GlossaryInput {
+	id?: string;
+	source: string;
+	target: string;
+	sourceLang: string;
+	targetLang: string;
+	note?: string;
+	enabled: boolean;
+	caseSensitive?: boolean;
+}
+
+export interface GlossaryTerm {
+	id: string;
+	source: string;
+	target: string;
+	sourceLang: string;
+	targetLang: string;
+	note?: string;
+	enabled: boolean;
+	caseSensitive?: boolean;
+	createdAt: string;
+	updatedAt: string;
+}
+
 export enum AudioSourceKind {
 	Mic = "mic",
 	Loopback = "loopback",
@@ -69,6 +93,38 @@ export interface InputDevice {
 	channels: number;
 	isDefault: boolean;
 	isLoopback: boolean;
+}
+
+export enum LanguageAlertReason {
+	Lexical = "lexical",
+	Rate = "rate",
+}
+
+export interface LanguageAlert {
+	detected?: string;
+	reason: LanguageAlertReason;
+	rate?: number;
+	share?: number;
+}
+
+export interface LibraryItem {
+	id: string;
+	title: string;
+	date: string;
+	durationMs: number;
+	language: string;
+	targetLanguage?: string;
+	source?: string;
+	asrEngine?: string;
+	translateEngine?: string;
+	path: string;
+	audioPath?: string;
+	postprocessPending: boolean;
+}
+
+export interface LibrarySearchHit {
+	item: LibraryItem;
+	snippet?: string;
 }
 
 export interface MacSpeechStatus {
@@ -121,6 +177,7 @@ export interface ModelLicenseDto {
 export enum ModelKind {
 	Asr = "asr",
 	Mt = "mt",
+	Diarization = "diarization",
 }
 
 export interface ModelStatus {
@@ -149,6 +206,7 @@ export interface ModelStatus {
 export interface ModelsList {
 	asr: ModelStatus[];
 	mt: ModelStatus[];
+	diarization: ModelStatus[];
 	job?: ModelJobStatus;
 	userRoot?: string;
 	userRootCustom: boolean;
@@ -168,6 +226,7 @@ export interface OverlayConfig {
 	fontColor: string;
 	bgColor: string;
 	maxLines: number;
+	showSpeaker: boolean;
 	glow: boolean;
 	glowSpeed: number;
 	glowWidth: number;
@@ -268,6 +327,7 @@ export interface Preferences {
 	modelsDir?: string;
 	analyticsEnabled: boolean;
 	mklEnabled: boolean;
+	debugDump: boolean;
 }
 
 export interface PrefsPatch {
@@ -289,6 +349,7 @@ export interface PrefsPatch {
 	asrModelTier?: AsrModelTier;
 	analyticsEnabled?: boolean;
 	mklEnabled?: boolean;
+	debugDump?: boolean;
 }
 
 export interface TranslateConfig {
@@ -315,6 +376,14 @@ export interface SessionInfo {
 	status: TaskStatus;
 	device?: string;
 	deviceSampleRate?: number;
+}
+
+export interface SpeakerSummary {
+	label: string;
+	speechSeconds: number;
+	voicePrintId?: string;
+	matchKind?: string;
+	distance?: number;
 }
 
 export enum SystemAudioVerdict {
@@ -357,6 +426,17 @@ export interface TranscriptSegment {
 	translationState: TranslationState;
 	state: SegmentState;
 	revision: number;
+	speaker?: string;
+}
+
+export interface VoicePrintSummary {
+	id: string;
+	name: string;
+	meetings: number;
+	lastHeardAt: string;
+	createdAt: string;
+	model: string;
+	compatible: boolean;
 }
 
 export enum AnalyticsTier {
@@ -369,6 +449,12 @@ export enum AnalyticsTier {
 export enum EndpointProfile {
 	Interpretation = "interpretation",
 	Dictation = "dictation",
+}
+
+export enum OutputRoute {
+	Headphones = "headphones",
+	Speakers = "speakers",
+	Unknown = "unknown",
 }
 
 export const MIN_FONT_SIZE: number = 10;

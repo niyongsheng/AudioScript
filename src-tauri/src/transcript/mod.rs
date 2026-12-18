@@ -3,8 +3,6 @@ use std::collections::HashMap;
 use serde::{Deserialize, Serialize};
 use typeshare::typeshare;
 
-use crate::i18n::{tf, tr, Key};
-
 #[typeshare]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
@@ -50,6 +48,8 @@ pub struct TranscriptSegment {
     pub translation_state: TranslationState,
     pub state: SegmentState,
     pub revision: u32,
+    #[serde(default)]
+    pub speaker: Option<String>,
 }
 
 impl TranscriptSegment {
@@ -68,13 +68,15 @@ impl TranscriptSegment {
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum StoreError {
-    #[error("段落 {id} 已冻结（当前状态 {current:?}），MUST NOT 被引擎输出覆盖")]
+    #[error(
+        "segment {id} is frozen (state {current:?}) and must not be overwritten by engine output"
+    )]
     FrozenSegment { id: String, current: SegmentState },
 
-    #[error("段落 {id} 尚未定稿（当前状态 {current:?}），不可编辑")]
+    #[error("segment {id} is not final yet (state {current:?}); cannot edit")]
     NotFinalized { id: String, current: SegmentState },
 
-    #[error("段落 {id} 不存在")]
+    #[error("segment {id} does not exist")]
     UnknownSegment { id: String },
 }
 
@@ -155,7 +157,7 @@ impl TranscriptStore {
                 seg.translation_state = TranslationState::Done;
             }
             Err(reason) => {
-                tracing::warn!(id, "翻译失败：{reason}");
+                tracing::warn!(id, "translation failed: {reason}");
                 seg.translation = None;
                 seg.translation_state = TranslationState::Failed;
             }
@@ -185,6 +187,30 @@ impl TranscriptStore {
         Ok(seg.revision)
     }
 
+    pub fn set_speaker(
+        &mut self,
+        id: &str,
+        speaker: &str,
+    ) -> Result<Option<TranscriptSegment>, StoreError> {
+        let pos = *self
+            .index
+            .get(id)
+            .ok_or_else(|| StoreError::UnknownSegment { id: id.to_string() })?;
+        let seg = &mut self.segments[pos];
+        if !seg.state.is_frozen() {
+            return Err(StoreError::NotFinalized {
+                id: id.to_string(),
+                current: seg.state,
+            });
+        }
+        if seg.speaker.as_deref() == Some(speaker) {
+            return Ok(None);
+        }
+        seg.speaker = Some(speaker.to_owned());
+        seg.revision += 1;
+        Ok(Some(seg.clone()))
+    }
+
     pub fn snapshot(&self) -> &[TranscriptSegment] {
         &self.segments
     }
@@ -202,36 +228,99 @@ impl TranscriptStore {
     }
 }
 
-pub fn to_markdown(
-    segments: &[TranscriptSegment],
-    exported_at: &str,
-    direction: Option<&str>,
-) -> String {
-    let mut out = format!("{}\n\n", tr(Key::ExportTitle));
-    out.push_str(&format!("{}\n", tf(Key::ExportTime, &[exported_at])));
-    if let Some(d) = direction {
-        out.push_str(&format!("{}\n", tf(Key::ExportDirection, &[d])));
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MarkdownMeta {
+    pub id: String,
+    pub date: String,
+    pub title: String,
+    pub duration_ms: u64,
+    pub language: String,
+    pub target_language: Option<String>,
+    pub audio_source: Option<String>,
+    pub asr_engine: Option<String>,
+    pub translate_engine: Option<String>,
+}
+
+pub(crate) fn yaml_scalar(value: &str) -> String {
+    let indicators = [
+        "-", "?", ":", ",", "[", "]", "{", "}", "#", "&", "*", "!", "|", ">", "'", "\"", "%", "@",
+        "`",
+    ];
+    let needs_quotes = value.is_empty()
+        || indicators.iter().any(|p| value.starts_with(p))
+        || value.starts_with(char::is_whitespace)
+        || value.ends_with(char::is_whitespace)
+        || value.contains(": ")
+        || value.contains(" #")
+        || value.contains('\n')
+        || matches!(
+            value.to_ascii_lowercase().as_str(),
+            "true" | "false" | "yes" | "no" | "null" | "~" | "on" | "off"
+        )
+        || value.parse::<f64>().is_ok();
+    if !needs_quotes {
+        return value.to_owned();
     }
+    let escaped = value
+        .replace('\\', "\\\\")
+        .replace('"', "\\\"")
+        .replace('\n', "\\n");
+    format!("\"{escaped}\"")
+}
+
+pub fn to_markdown(segments: &[TranscriptSegment], meta: &MarkdownMeta) -> String {
+    let mut out = String::from("---\n");
+    out.push_str(&format!("id: {}\n", yaml_scalar(&meta.id)));
+    out.push_str(&format!("date: {}\n", yaml_scalar(&meta.date)));
+    if !meta.title.is_empty() {
+        out.push_str(&format!("title: {}\n", yaml_scalar(&meta.title)));
+    }
+    out.push_str(&format!("duration: {}\n", clock(meta.duration_ms)));
+    if !meta.language.is_empty() {
+        out.push_str(&format!("language: {}\n", yaml_scalar(&meta.language)));
+    }
+    if let Some(target) = meta.target_language.as_deref().filter(|s| !s.is_empty()) {
+        out.push_str(&format!("target_language: {}\n", yaml_scalar(target)));
+    }
+    if let Some(source) = meta.audio_source.as_deref().filter(|s| !s.is_empty()) {
+        out.push_str(&format!("source: {}\n", yaml_scalar(source)));
+    }
+    if let Some(engine) = meta.asr_engine.as_deref().filter(|s| !s.is_empty()) {
+        out.push_str(&format!("asr_engine: {}\n", yaml_scalar(engine)));
+    }
+    if let Some(engine) = meta.translate_engine.as_deref().filter(|s| !s.is_empty()) {
+        out.push_str(&format!("translate_engine: {}\n", yaml_scalar(engine)));
+    }
+    out.push_str("---\n\n## Transcript\n");
 
     let settled: Vec<&TranscriptSegment> = segments.iter().filter(|s| s.is_persistable()).collect();
-    out.push_str(&format!(
-        "{}\n\n---\n\n",
-        tf(Key::ExportSegments, &[&settled.len().to_string()])
-    ));
-
     for s in settled {
-        out.push_str(&format!(
-            "**[{}]** {}\n\n",
-            clock(s.start_ms),
-            s.text.trim()
-        ));
+        match s
+            .speaker
+            .as_deref()
+            .map(str::trim)
+            .filter(|name| !name.is_empty())
+        {
+            Some(speaker) => out.push_str(&format!(
+                "\n**{}** [{}] {}\n",
+                speaker,
+                clock(s.start_ms),
+                s.text.trim()
+            )),
+            None => out.push_str(&format!(
+                "\n**[{}]** {}\n",
+                clock(s.start_ms),
+                s.text.trim()
+            )),
+        }
         if let Some(t) = s
             .translation
             .as_deref()
             .map(str::trim)
             .filter(|t| !t.is_empty())
         {
-            out.push_str(&format!("> {t}\n\n"));
+            out.push_str(&format!("\n> {t}\n"));
         }
     }
     out
@@ -261,6 +350,7 @@ mod tests {
             translation_state: TranslationState::Idle,
             state,
             revision,
+            speaker: None,
         }
     }
 
@@ -469,8 +559,22 @@ mod tests {
         assert_eq!(rev, 2, "编辑 MUST 递增 revision，否则前端不会重绘");
     }
 
+    fn meta() -> MarkdownMeta {
+        MarkdownMeta {
+            id: "6f1c2b8e-0a51-4c3a-9e0b-1f2d3c4b5a61".into(),
+            date: "2026-10-16T10:23:00+08:00".into(),
+            title: "2026-10-16 10:23".into(),
+            duration_ms: 1_000,
+            language: "en".into(),
+            target_language: Some("zh".into()),
+            audio_source: Some("loopback".into()),
+            asr_engine: Some("local-streaming".into()),
+            translate_engine: Some("local-nmt".into()),
+        }
+    }
+
     #[test]
-    fn markdown_excludes_partial_and_quotes_translation() {
+    fn markdown_has_frontmatter_and_excludes_partial() {
         let mut s = TranscriptStore::new();
         s.apply(vec![
             seg("a", "已经定稿的一句。", SegmentState::Final, 1),
@@ -481,23 +585,41 @@ mod tests {
         s.set_translation("a", Ok("A finished sentence.".into()))
             .unwrap();
 
-        let md = to_markdown(s.snapshot(), "2026-10-16 10:23", Some("英语 → 中文"));
+        let md = to_markdown(s.snapshot(), &meta());
 
+        assert!(md.starts_with("---\n"));
+        assert!(md.contains("id: 6f1c2b8e-0a51-4c3a-9e0b-1f2d3c4b5a61\n"));
+        assert!(md.contains("date: 2026-10-16T10:23:00+08:00\n"));
+        assert!(md.contains("duration: 00:01\n"));
+        assert!(md.contains("language: en\n"));
+        assert!(md.contains("target_language: zh\n"));
+        assert!(md.contains("## Transcript\n"));
         assert!(md.contains("**[00:00]** 已经定稿的一句。"));
         assert!(md.contains("> A finished sentence."), "译文应引作注解");
         assert!(!md.contains("还在改写中"), "partial 不该进导出");
-        assert!(md.contains("- 翻译方向：英语 → 中文"));
-        assert!(md.contains("- 段落数：1"));
     }
 
     #[test]
-    fn markdown_omits_direction_when_translation_is_off() {
+    fn markdown_omits_optional_fields_when_absent() {
         let mut s = TranscriptStore::new();
         s.apply(vec![seg("a", "只有原文", SegmentState::Final, 1)])
             .unwrap();
+        let meta = MarkdownMeta {
+            id: "id-1".into(),
+            date: "2026-10-16T10:23:00+08:00".into(),
+            title: "a: b".into(),
+            duration_ms: 0,
+            language: "zh".into(),
+            ..Default::default()
+        };
 
-        let md = to_markdown(s.snapshot(), "2026-10-16 10:23", None);
-        assert!(!md.contains("翻译方向"), "关了翻译就不该编出一行方向");
+        let md = to_markdown(s.snapshot(), &meta);
+        assert!(
+            !md.contains("target_language"),
+            "没有目标语言就不该写出字段"
+        );
+        assert!(!md.contains("translate_engine"));
+        assert!(md.contains("title: \"a: b\""), "YAML 特殊字符需要加引号");
         assert!(md.contains("只有原文"));
     }
 
@@ -507,5 +629,25 @@ mod tests {
         assert_eq!(clock(9_000), "00:09");
         assert_eq!(clock(3_599_000), "59:59");
         assert_eq!(clock(3_600_000), "1:00:00");
+    }
+    #[test]
+    fn speaker_update_is_allowed_on_final_segment() {
+        let mut s = TranscriptStore::new();
+        s.apply(vec![seg("a", "hello", SegmentState::Final, 1)])
+            .unwrap();
+        let updated = s
+            .set_speaker("a", "Alice")
+            .unwrap()
+            .expect("应返回更新后的段落");
+        assert_eq!(updated.speaker.as_deref(), Some("Alice"));
+        assert_eq!(updated.revision, 2);
+        assert!(
+            s.set_speaker("a", "Alice").unwrap().is_none(),
+            "同名不重复广播"
+        );
+        assert!(matches!(
+            s.set_speaker("missing", "Alice"),
+            Err(StoreError::UnknownSegment { .. })
+        ));
     }
 }

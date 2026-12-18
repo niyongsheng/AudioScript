@@ -6,6 +6,7 @@ import { useI18n } from '@/shared/i18n'
 import {
   autostartGet,
   autostartSet,
+  debugDirOpen,
   formatCmdError,
   Language,
   logsExport,
@@ -27,8 +28,18 @@ interface Props {
 }
 
 export function GeneralPage({ focusPermissions, onFocusPermissionsHandled }: Props) {
-  const { theme, changeTheme, prefsReady, analyticsEnabled, setAnalyticsEnabled, language, changeLanguage, setError } =
-    useStore()
+  const {
+    theme,
+    changeTheme,
+    prefsReady,
+    analyticsEnabled,
+    setAnalyticsEnabled,
+    debugDump,
+    setDebugDump,
+    language,
+    changeLanguage,
+    setError,
+  } = useStore()
   const { t } = useI18n()
 
   const [autostart, setAutostart] = useState<boolean | null>(null)
@@ -204,6 +215,20 @@ export function GeneralPage({ focusPermissions, onFocusPermissionsHandled }: Pro
           title={t('general.openLogs')}
           description={t('general.openLogsDescription')}
           onClick={() => void revealPath().catch((e) => setError(formatCmdError(e)))}
+        />
+        <SettingsRow
+          icon="settings"
+          title={t('general.debugDump')}
+          description={t('general.debugDumpDescription')}
+          control={
+            <Switch label={t('general.debugDump')} checked={debugDump} disabled={!prefsReady} onChange={setDebugDump} />
+          }
+        />
+        <SettingsRow
+          icon="folder"
+          title={t('general.debugDumpOpen')}
+          description={t('general.debugDumpOpenDescription')}
+          onClick={() => void debugDirOpen().catch((e) => setError(formatCmdError(e)))}
         />
       </SettingsGroup>
 

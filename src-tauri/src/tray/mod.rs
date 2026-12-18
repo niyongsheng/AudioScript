@@ -104,16 +104,16 @@ pub fn relocalize(app: &AppHandle) {
         return;
     };
     if let Err(e) = state.show_main_item.set_text(tr(Key::TrayShowMain)) {
-        tracing::error!("同步托盘主窗口项失败：{e}");
+        tracing::error!("failed to sync tray show-main item: {e}");
     }
     if let Err(e) = state.locked_item.set_text(tr(Key::TrayLocked)) {
-        tracing::error!("同步托盘勾选项失败：{e}");
+        tracing::error!("failed to sync tray locked item: {e}");
     }
     sync_task_state(app, app.state::<SessionState>().status());
     sync_visibility(app, overlay::is_visible(app));
     if let Ok(icon) = state.icon.lock() {
         if let Err(e) = icon.set_tooltip(Some(tr(Key::TrayTooltip))) {
-            tracing::error!("同步托盘提示文字失败：{e}");
+            tracing::error!("failed to sync tray tooltip: {e}");
         }
     };
 }
@@ -123,7 +123,7 @@ pub fn sync_mode(app: &AppHandle, mode: OverlayMode) {
         return;
     };
     if let Err(e) = state.locked_item.set_checked(mode.is_click_through()) {
-        tracing::error!("同步托盘勾选态失败：{e}");
+        tracing::error!("failed to sync tray checked state: {e}");
     }
 }
 
@@ -135,7 +135,7 @@ pub fn sync_task_state(app: &AppHandle, status: TaskStatus) {
         .session_item
         .set_text(session_text(status == TaskStatus::Capturing))
     {
-        tracing::error!("同步托盘转写项失败：{e}");
+        tracing::error!("failed to sync tray transcription item: {e}");
     }
 }
 
@@ -144,7 +144,7 @@ pub fn sync_visibility(app: &AppHandle, visible: bool) {
         return;
     };
     if let Err(e) = state.visibility_item.set_text(visibility_text(visible)) {
-        tracing::error!("同步托盘悬浮窗项失败：{e}");
+        tracing::error!("failed to sync tray overlay item: {e}");
     }
 }
 
@@ -155,7 +155,7 @@ fn tray_icon(app: &AppHandle) -> tauri::Result<tauri::image::Image<'static>> {
         return Ok(img);
     }
 
-    tracing::warn!("托盘模板图加载失败，退回应用图标（在菜单栏里可能显示异常）");
+    tracing::warn!("failed to load tray template icon; falling back to app icon (may render oddly in the menu bar)");
     let icon = app
         .default_window_icon()
         .ok_or_else(|| tauri::Error::AssetNotFound(tr(Key::OverlayNoTrayIcon).into()))?;
@@ -188,9 +188,9 @@ fn start_session(app: &AppHandle) {
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         match crate::commands::route_async(&app, "session_start", &args).await {
-            Ok(_) => tracing::info!("托盘：已开始转写"),
+            Ok(_) => tracing::info!("tray: transcription started"),
             Err(e) => {
-                tracing::error!("托盘开始转写失败：{e}");
+                tracing::error!("tray failed to start transcription: {e}");
                 let (error_kind, permission_kind, settings_pane) = match &e {
                     crate::error::CmdError::Permission { permission, .. } => {
                         ("permission", *permission, "none")
@@ -222,8 +222,8 @@ fn on_menu_event(app: &AppHandle, event: tauri::menu::MenuEvent) {
         id::TOGGLE_SESSION => {
             if app.state::<SessionState>().status() == TaskStatus::Capturing {
                 match crate::session::stop_with_reason(app, "tray") {
-                    Ok(()) => tracing::info!("托盘：已请求停止转写"),
-                    Err(e) => tracing::error!("托盘停止转写失败：{e}"),
+                    Ok(()) => tracing::info!("tray: requested transcription stop"),
+                    Err(e) => tracing::error!("tray failed to stop transcription: {e}"),
                 }
             } else {
                 start_session(app);
@@ -250,7 +250,7 @@ fn on_menu_event(app: &AppHandle, event: tauri::menu::MenuEvent) {
             }
         }
         id::QUIT => lifecycle::quit_app(app),
-        other => tracing::debug!("未处理的托盘菜单项：{other}"),
+        other => tracing::debug!("unhandled tray menu item: {other}"),
     }
 }
 

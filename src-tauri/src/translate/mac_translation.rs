@@ -67,7 +67,7 @@ impl Translator for MacTranslator {
             LanguageAvailabilityStatus::Installed => {}
             LanguageAvailabilityStatus::Supported => {
                 return Err(TranslateError::PlatformUnavailable(format!(
-                    "{source} → {target} 语言包未安装"
+                    "{source} -> {target} language pack not installed"
                 )));
             }
             LanguageAvailabilityStatus::Unsupported => {
@@ -78,7 +78,7 @@ impl Translator for MacTranslator {
             }
             LanguageAvailabilityStatus::Unknown(raw) => {
                 return Err(TranslateError::PlatformUnavailable(format!(
-                    "未知状态 {raw}"
+                    "unknown status {raw}"
                 )));
             }
         }
@@ -88,7 +88,7 @@ impl Translator for MacTranslator {
         let session = TranslationSession::new(configuration).map_err(map_error)?;
         if !session.is_ready().map_err(map_error)? {
             return Err(TranslateError::PlatformUnavailable(format!(
-                "{source} → {target} 尚未就绪"
+                "{source} -> {target} is not ready yet"
             )));
         }
 

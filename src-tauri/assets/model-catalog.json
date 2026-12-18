@@ -406,6 +406,73 @@
         }
       ],
       "sourceUrl": "https://huggingface.co/NiuTrans/LMT-60-1.7B"
+    },
+    {
+      "id": "diarization-segmentation",
+      "kind": "diarization",
+      "tier": "segmentation",
+      "title": "Pyannote 分段",
+      "description": "会后说话人分离的分段模型（CPU int8，随应用离线运行），需与声纹模型一起下载。",
+      "bundled": false,
+      "downloadable": true,
+      "languages": [],
+      "install": {
+        "dir": "diarization-segmentation",
+        "archiveRoot": "sherpa-onnx-pyannote-segmentation-3-0"
+      },
+      "required": {
+        "diarization": { "files": ["model.int8.onnx"] }
+      },
+      "archive": {
+        "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-segmentation-models/sherpa-onnx-pyannote-segmentation-3-0.tar.bz2",
+        "format": "tar-bz2",
+        "sha256": "24615ee884c897d9d2ba09bb4d30da6bb1b15e685065962db5b02e76e4996488",
+        "sizeBytes": 6958444,
+        "maxExtractedBytes": 12000000
+      },
+      "sizes": { "installedBytes": 7566812 },
+      "licenses": [
+        {
+          "component": "pyannote/segmentation-3.0 (sherpa-onnx ONNX int8)",
+          "license": "MIT",
+          "licenseUrl": "https://github.com/pyannote/pyannote-audio/blob/develop/LICENSE",
+          "requiresAttribution": true,
+          "attribution": "pyannote / CNRS"
+        }
+      ],
+      "sourceUrl": "https://huggingface.co/pyannote/segmentation-3.0"
+    },
+    {
+      "id": "diarization-embedding",
+      "kind": "diarization",
+      "tier": "embedding",
+      "title": "3D-Speaker 声纹",
+      "description": "会后说话人分离与声纹匹配的说话人嵌入模型（中文/英文，16 kHz）。",
+      "bundled": false,
+      "downloadable": true,
+      "languages": [],
+      "install": { "dir": "diarization-embedding" },
+      "required": {
+        "diarization": { "files": ["embedding.onnx"] }
+      },
+      "archive": {
+        "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/3dspeaker_speech_campplus_sv_zh-cn_16k-common.onnx",
+        "format": "raw",
+        "sha256": "e6af4d4c444f3dab01d991bb9b7d5af98eb979e329f6c8880a19d5553561ed25",
+        "sizeBytes": 28281139,
+        "maxExtractedBytes": 40000000
+      },
+      "sizes": { "installedBytes": 28281139 },
+      "licenses": [
+        {
+          "component": "3D-Speaker CAM++ speaker embedding",
+          "license": "Apache-2.0",
+          "licenseUrl": "https://www.apache.org/licenses/LICENSE-2.0",
+          "requiresAttribution": true,
+          "attribution": "3D-Speaker / WeSpeaker"
+        }
+      ],
+      "sourceUrl": "https://github.com/modelscope/3D-Speaker"
     }
   ]
 }

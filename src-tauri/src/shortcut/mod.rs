@@ -71,7 +71,7 @@ pub fn bindings() -> Vec<Binding> {
                     OverlayMode::Edit => OverlayMode::Locked,
                 };
                 match overlay::set_mode(app, next) {
-                    Ok(m) => tracing::info!(mode = m.as_str(), "热键切换悬浮窗模式"),
+                    Ok(m) => tracing::info!(mode = m.as_str(), "hotkey toggled overlay mode"),
                     Err(e) => tracing::error!("{e}"),
                 }
             },
@@ -80,7 +80,7 @@ pub fn bindings() -> Vec<Binding> {
             id: "overlay.toggleVisible",
             default_accelerator: "CmdOrControl+Shift+H",
             action: |app| match overlay::toggle(app) {
-                Ok(visible) => tracing::info!(visible, "热键切换悬浮窗可见性"),
+                Ok(visible) => tracing::info!(visible, "hotkey toggled overlay visibility"),
                 Err(e) => tracing::error!("{e}"),
             },
         },
@@ -93,7 +93,7 @@ pub fn pretty(accelerator: &str) -> String {
     #[cfg(not(target_os = "macos"))]
     let (cmd, ctrl, alt, shift) = ("Ctrl", "Ctrl", "Alt", "Shift");
 
-    accelerator
+    let parts: Vec<String> = accelerator
         .split('+')
         .map(|part| match part.trim() {
             "CmdOrControl" | "Cmd" | "Command" | "Super" | "Meta" => cmd.to_owned(),
@@ -102,7 +102,15 @@ pub fn pretty(accelerator: &str) -> String {
             "Shift" => shift.to_owned(),
             other => other.strip_prefix("Key").unwrap_or(other).to_owned(),
         })
-        .collect()
+        .collect();
+    #[cfg(target_os = "macos")]
+    {
+        parts.concat()
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        parts.join("+")
+    }
 }
 
 fn accelerator_from(saved: &std::collections::HashMap<String, String>, b: &Binding) -> String {
@@ -168,7 +176,7 @@ pub fn rebind(app: &AppHandle, id: &str, accelerator: &str) -> Result<Vec<Hotkey
         .map_err(|e| tf(Key::ShortcutRegisterFailed, &[accel, &e.to_string()]))?;
 
         if let Err(e) = gs.unregister(old.as_str()) {
-            tracing::warn!(old = %old, "旧热键注销失败，它可能仍然生效：{e}");
+            tracing::warn!(old = %old, "failed to unregister old hotkey; it may still be active: {e}");
         }
     }
 
@@ -181,7 +189,7 @@ pub fn rebind(app: &AppHandle, id: &str, accelerator: &str) -> Result<Vec<Hotkey
         }
     })?;
 
-    tracing::info!(id, old = %old, new = %accel, "热键已改绑");
+    tracing::info!(id, old = %old, new = %accel, "hotkey rebound");
     Ok(list(app))
 }
 
@@ -204,12 +212,12 @@ pub fn init(app: &AppHandle) -> Result<(), String> {
             });
 
         match result {
-            Ok(()) => tracing::info!(id, accelerator = %accel, "热键已注册"),
+            Ok(()) => tracing::info!(id, accelerator = %accel, "hotkey registered"),
             Err(e) => {
                 tracing::error!(
                     id,
                     accelerator = %accel,
-                    "热键注册失败（组合键可能已被其他应用占用）：{e}"
+                    "hotkey registration failed (shortcut may be taken by another app): {e}"
                 );
                 state.push(ShortcutFailure {
                     id: id.to_string(),
@@ -223,7 +231,7 @@ pub fn init(app: &AppHandle) -> Result<(), String> {
     if !failed.is_empty() {
         tracing::error!(
             count = failed.len(),
-            "有 {} 条全局热键注册失败，悬浮窗的逃生路径可能不完整",
+            "{} global hotkey registrations failed; overlay escape routes may be incomplete",
             failed.len()
         );
     }

@@ -21,6 +21,7 @@ const DEFAULT_CONFIG: OverlayConfig = {
   fontColor: '#ffffff',
   bgColor: '#101018',
   maxLines: 6,
+  showSpeaker: false,
   glow: false,
   glowSpeed: 0,
   glowWidth: 2,
@@ -62,6 +63,7 @@ function OverlayApp() {
           fontColor={config.fontColor}
           opacity={config.opacity}
           bgColor={config.bgColor}
+          showSpeaker={config.showSpeaker}
           glow={config.glow && !bloom}
           glowSpeed={config.glowSpeed}
           glowWidth={config.glowWidth}
@@ -81,14 +83,14 @@ function EditChrome() {
   const drag = (e: React.MouseEvent) => {
     if (e.button !== 0) return
     e.preventDefault()
-    win.startDragging().catch((err) => console.error('拖动悬浮窗失败', err))
+    win.startDragging().catch((err) => console.error('failed to drag overlay window', err))
   }
 
   const resize = (e: React.MouseEvent) => {
     if (e.button !== 0) return
     e.preventDefault()
     const direction = document.documentElement.dir === 'rtl' ? 'SouthWest' : 'SouthEast'
-    win.startResizeDragging(direction).catch((err) => console.error('缩放悬浮窗失败', err))
+    win.startResizeDragging(direction).catch((err) => console.error('failed to resize overlay window', err))
   }
 
   return (

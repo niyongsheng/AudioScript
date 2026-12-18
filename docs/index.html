@@ -9,14 +9,14 @@
     <title>AudioScript 声稿 — 离线实时转写与双语悬浮字幕</title>
     <meta
       name="description"
-      content="AudioScript 声稿是一款离线优先的实时转写与双语悬浮字幕桌面应用：监听电脑正在播放的声音，把外语播客、视频与会议实时变成原文与译文。识别与翻译都在本机完成，内置中英文模型，可选 29+ 种语言，支持 macOS、Windows、Linux。"
+      content="AudioScript 声稿是一款离线优先的桌面应用：监听电脑系统声音、应用、麦克风实时输出双语字幕；会议转写可本地录音、会后离线人声分析，转写自动存入本地。内置中英文模型开箱即用，可选 29+ 种语言，支持 macOS、Windows、Linux。"
     />
     <meta name="author" content="Nico" />
     <meta name="application-name" content="AudioScript 声稿" />
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
     <meta
       name="keywords"
-      content="实时字幕,离线转写,语音识别,机器翻译,双语字幕,悬浮字幕,macOS,Windows,Linux,开源,Tauri,Rust,AudioScript"
+      content="实时字幕,离线转写,语音识别,机器翻译,双语字幕,悬浮字幕,会议转写,人声分离,说话人识别,声纹,术语字典,转写库,macOS,Windows,Linux,开源,Tauri,Rust,AudioScript"
     />
     <link rel="canonical" href="https://audioscript.looplooptech.com/" />
     <link rel="alternate" type="text/plain" href="https://audioscript.looplooptech.com/llms.txt" title="LLM summary" />
@@ -31,7 +31,7 @@
     <meta property="og:title" content="AudioScript 声稿 — 离线实时转写与双语悬浮字幕" />
     <meta
       property="og:description"
-      content="把系统里正在播放的外语，实时变成屏幕上的双语字幕。识别与翻译都在本机完成。"
+      content="把系统声音、应用与麦克风里的外语实时输出双语字幕；会议转写可本地录音、会后离线人声分析，转写自动存入本地。内置中英文模型开箱即用。"
     />
     <meta property="og:url" content="https://audioscript.looplooptech.com/" />
     <meta property="og:image" content="https://audioscript.looplooptech.com/og.png" />
@@ -45,7 +45,7 @@
     <meta name="twitter:title" content="AudioScript 声稿 — 离线实时转写与双语悬浮字幕" />
     <meta
       name="twitter:description"
-      content="把系统里正在播放的外语，实时变成屏幕上的双语字幕。识别与翻译都在本机完成。"
+      content="把系统声音、应用与麦克风里的外语实时输出双语字幕；会议转写可本地录音、会后离线人声分析，转写自动存入本地。内置中英文模型开箱即用。"
     />
     <meta name="twitter:image" content="https://audioscript.looplooptech.com/og.png" />
     <meta name="twitter:image:alt" content="AudioScript 声稿：离线实时转写与双语悬浮字幕" />
@@ -453,7 +453,7 @@
         "@type": "SoftwareApplication",
         "name": "AudioScript 声稿",
         "alternateName": "AudioScript",
-        "description": "AudioScript 声稿是一款离线优先的实时转写与双语悬浮字幕桌面应用：监听电脑正在播放的声音，把外语播客、视频与会议实时变成原文与译文。识别与翻译全部在本机完成，内置中英文模型，可选 29+ 种语言。",
+        "description": "AudioScript 声稿是一款离线优先的桌面应用：监听电脑系统声音、应用、麦克风实时输出双语字幕；会议转写可本地录音、会后离线人声分析，转写自动存入本地。内置中英文模型开箱即用，可选 29+ 种语言。",
         "url": "https://audioscript.looplooptech.com/",
         "image": "https://audioscript.looplooptech.com/og.png",
         "operatingSystem": "macOS 14.2+, Windows 10+, Ubuntu 24",
@@ -466,9 +466,13 @@
           "流式语音识别，partial 实时刷新、句末定稿",
           "原文在上、译文在下的双语悬浮字幕，可调字号、不透明度、行数与流光边框",
           "锁定后鼠标穿透、不抢焦点的置顶悬浮窗",
+          "会议转写：本地录制 16 kHz WAV，会后手动触发离线人声分离，按说话人重新断句与翻译",
+          "本地录音导入：离线解码 MP3 / AAC / M4A / FLAC / WAV / OGG 并排队会议转写处理",
+          "转写库：停止转写自动保存 Markdown 到 ~/AudioScript，支持搜索、阅读与源码编辑、标题修改与回收站删除",
+          "声纹字典与术语字典：说话人声纹仅存本机，悬浮窗可显示说话人；术语按语言方向固定译名",
           "识别与翻译全部在本机完成，音频与文本不上传",
-          "内置中英识别与中英互译模型，可选多语言模型，识别与翻译最多 30 种语言",
-          "托盘常驻、开机启动，定稿段落带时间戳导出 Markdown"
+          "内置中英识别与中英互译模型，可选多语言与说话人模型，识别与翻译最多 30 种语言",
+          "托盘常驻、开机启动，会话期间阻止空闲休眠；定稿段落自动入库，也可导出 Markdown"
         ],
         "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
         "license": "https://github.com/niyongsheng/AudioScript/blob/main/LICENSE",
@@ -497,6 +501,22 @@
             "acceptedAnswer": {
               "@type": "Answer",
               "text": "识别与翻译都在本机完成，离线可用，只有模型下载、更新与错误上报需要联网；Aptabase 匿名统计与 Sentry 崩溃报告不含音频与转写文本，可在「通用 → 隐私」关闭。"
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "转写保存在哪里？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "每次停止转写都会把定稿段落写入 ~/AudioScript/YYYY/YYYY-MM-DD-HHmmss.md，可在「会议转写」视图搜索、阅读、直接编辑源码或删除（移入系统废纸篓）。会议转写另存同目录 WAV 录音。声纹字典（voiceprints.json）与术语字典（glossary.json）只保存在本机应用数据目录，不上传。"
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "会议转写和人声分离怎么用？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "点开开始按钮的下拉菜单选择「会议转写」，会话期间会在本地录制 16 kHz 单声道 WAV。停止后在「会议转写」视图点击「人声分离」，离线用 pyannote 分段与 3D-Speaker 声纹模型重新断句、区分说话人并重新翻译；需先在「模型」页下载这两个说话人模型。给说话人改名会记住声纹，下次会议自动匹配。也可以在「会议转写」视图打开本地录音（MP3、AAC、M4A、FLAC、WAV、OGG 等），自动排队做说话人分离、重新断句与翻译。"
             }
           },
           {
@@ -559,7 +579,7 @@
             "@type": "HowToStep",
             "position": 3,
             "name": "按下开始",
-            "text": "悬浮字幕窗出现在屏幕上；锁定后鼠标直接穿透，不挡点击。"
+            "text": "悬浮字幕窗出现在屏幕上；开始菜单可选即时转写或会议转写，锁定后鼠标直接穿透，不挡点击；停止后转写自动存入本地转写库。"
           }
         ]
       }
@@ -647,8 +667,8 @@
           </p>
           <h1 id="hero-title"><span class="zh" lang="zh-CN">所闻，即所见。</span><span class="en" lang="en">Hear it. Read it.</span></h1>
           <p class="hero-sub">
-            <span class="zh" lang="zh-CN">AudioScript 声稿是一款离线优先的桌面应用：监听电脑正在播放的声音，把外语播客、视频和会议实时变成原文与译文的双语字幕。识别和翻译都在这台机器上完成，内置中英文模型，可选 29+ 种语言。</span>
-            <span class="en" lang="en">AudioScript is an offline-first desktop app that listens to whatever your computer is playing and turns foreign podcasts, videos, and meetings into live bilingual subtitles: source text on top, translation below. Recognition and translation both run on your machine. Chinese and English models are built in, with 29+ languages available.</span>
+            <span class="zh" lang="zh-CN">AudioScript 声稿是一款离线优先的桌面应用：监听电脑系统声音、应用、麦克风实时输出双语字幕；会议转写可本地录音、会后离线人声分析，转写自动存入本地。内置中英文模型开箱即用，可选 29+ 种语言。</span>
+            <span class="en" lang="en">AudioScript is an offline-first desktop app that turns system audio, app audio, and your microphone into live bilingual subtitles. Meeting mode records locally and runs voice analysis offline afterwards, with transcripts saved locally. Chinese and English models work out of the box, with 29+ languages available.</span>
           </p>
           <div class="hero-actions">
             <a class="btn btn-primary btn-lg magnet" href="#download">
@@ -821,24 +841,56 @@
               <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M224,48H32A16,16,0,0,0,16,64V192a16,16,0,0,0,16,16H224a16,16,0,0,0,16-16V64A16,16,0,0,0,224,48Zm0,144H32V64H224V192ZM118.92,151.71A8,8,0,0,1,116,162.64a40,40,0,1,1,0-69.28,8,8,0,1,1-8,13.85,24,24,0,1,0,0,41.58A8,8,0,0,1,118.92,151.71Zm80,0A8,8,0,0,1,196,162.64a40,40,0,1,1,0-69.28,8,8,0,1,1-8,13.85,24,24,0,1,0,0,41.58A8,8,0,0,1,198.92,151.71Z" /></svg>
               <h3><span class="zh" lang="zh-CN">流式双语字幕。</span><span class="en" lang="en">Streaming bilingual subtitles.</span></h3>
               <p>
-                <span class="zh" lang="zh-CN">partial 实时刷新，句末定稿；X-ASR 与 Nemotron 带标点，Qwen3 按句输出。原文在上，译文在下。</span
-                ><span class="en" lang="en">Partials refresh live and settle at the end of each sentence. X-ASR and Nemotron add punctuation; Qwen3 emits whole sentences. Source above, translation below.</span>
+                <span class="zh" lang="zh-CN">partial 实时刷新，句末定稿；X-ASR 与 Nemotron 带标点，Qwen3 按句输出。原文在上，译文在下；源语言与语音不符时会提示调整，不会静默切换。</span
+                ><span class="en" lang="en">Partials refresh live and settle at the end of each sentence. X-ASR and Nemotron add punctuation; Qwen3 emits whole sentences. Source above, translation below — and a language mismatch is flagged instead of silently switched.</span>
               </p>
             </article>
             <article class="feature" data-reveal>
               <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M200,80v32a8,8,0,0,1-16,0V88H160a8,8,0,0,1,0-16h32A8,8,0,0,1,200,80ZM96,168H72V144a8,8,0,0,0-16,0v32a8,8,0,0,0,8,8H96a8,8,0,0,0,0-16ZM232,56V200a16,16,0,0,1-16,16H40a16,16,0,0,1-16-16V56A16,16,0,0,1,40,40H216A16,16,0,0,1,232,56ZM216,200V56H40V200H216Z" /></svg>
               <h3><span class="zh" lang="zh-CN">悬浮窗，随时让路。</span><span class="en" lang="en">An overlay that gets out of the way.</span></h3>
               <p>
-                <span class="zh" lang="zh-CN">始终置顶，锁定时鼠标完全穿透，不抢焦点。字号、不透明度、行数和流光边框都能调。</span
-                ><span class="en" lang="en">Always on top. When locked, clicks pass straight through and it never takes focus. Tune size, opacity, line count, and the glow border.</span>
+                <span class="zh" lang="zh-CN">始终置顶，锁定时鼠标完全穿透，不抢焦点。字号、不透明度、行数和流光边框都能调；开启「显示说话人」后，声纹匹配到的名字会出现在字幕前。</span
+                ><span class="en" lang="en">Always on top. When locked, clicks pass straight through and it never takes focus. Tune size, opacity, line count, and the glow border; with Show speaker names on, matched voiceprints appear ahead of the subtitle.</span>
               </p>
             </article>
             <article class="feature" data-reveal style="--d: 60ms">
               <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M208,32H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32Zm0,16V152h-28.7A15.86,15.86,0,0,0,168,156.69L148.69,176H107.31L88,156.69A15.86,15.86,0,0,0,76.69,152H48V48Zm0,160H48V168H76.69L96,187.31A15.86,15.86,0,0,0,107.31,192h41.38A15.86,15.86,0,0,0,160,187.31L179.31,168H208v40Z" /></svg>
               <h3><span class="zh" lang="zh-CN">后台运行，不打扰。</span><span class="en" lang="en">Runs in the background, out of your way.</span></h3>
               <p>
-                <span class="zh" lang="zh-CN">托盘常驻、登录时启动；定稿段落带时间戳导出为 Markdown，原文与译文成对保留。</span
-                ><span class="en" lang="en">It lives in the tray and can start at login. Export final segments to Markdown with timestamps, source and translation kept together.</span>
+                <span class="zh" lang="zh-CN">托盘常驻、登录时启动，会话期间阻止系统空闲休眠；停止转写后定稿段落自动保存到本地 Markdown 转写库，也可导出 Markdown。</span
+                ><span class="en" lang="en">It lives in the tray, can start at login, and keeps the system from idling asleep during a session. When you stop, the transcript is saved to your local Markdown library and can also be exported.</span>
+              </p>
+            </article>
+            <article class="feature" data-reveal>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" /></svg>
+              <h3><span class="zh" lang="zh-CN">转写库，自动归档。</span><span class="en" lang="en">A transcript library that keeps itself.</span></h3>
+              <p>
+                <span class="zh" lang="zh-CN">每次停止转写都会自动写入 ~/AudioScript 的 Markdown 转写库：按标题与正文搜索、阅读或直接改源码、标题就地编辑、删除移入系统废纸篓。文件本身就是数据源，随时可用别的编辑器打开。</span
+                ><span class="en" lang="en">Every session is saved as Markdown under ~/AudioScript: search titles and body text, read or edit the Markdown directly, rename inline, and send files to the system Trash. The Markdown files are the source of truth and open in any editor.</span>
+              </p>
+            </article>
+            <article class="feature" data-reveal style="--d: 60ms">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 18.72a9.094 9.094 0 0 0 3.741-.479 3 3 0 0 0-4.682-2.72m.94 3.198.001.031c0 .225-.012.447-.037.666A11.944 11.944 0 0 1 12 21c-2.17 0-4.207-.576-5.963-1.584A6.062 6.062 0 0 1 6 18.719m12 0a5.971 5.971 0 0 0-.941-3.197m0 0A5.995 5.995 0 0 0 12 12.75a5.995 5.995 0 0 0-5.058 2.772m0 0a3 3 0 0 0-4.681 2.72 8.986 8.986 0 0 0 3.74.477m.94-3.197a5.971 5.971 0 0 0-.94 3.197M15 6.75a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm6 3a2.25 2.25 0 1 1-4.5 0 2.25 2.25 0 0 1 4.5 0Zm-13.5 0a2.25 2.25 0 1 1-4.5 0 2.25 2.25 0 0 1 4.5 0Z" /></svg>
+              <h3><span class="zh" lang="zh-CN">会议转写，分离说话人。</span><span class="en" lang="en">Meeting transcripts with speaker separation.</span></h3>
+              <p>
+                <span class="zh" lang="zh-CN">开始菜单可选「会议转写」，会话期间在本地录制 16 kHz WAV；会后手动触发人声分离，离线区分说话人并重新断句翻译。把 Speaker A/B 改成真实姓名后会记住声纹，下次会议自动匹配。</span
+                ><span class="en" lang="en">Choose Meeting transcription to keep a local 16 kHz WAV recording. After the meeting, run voice separation offline to separate speakers, re-segment sentences, and re-translate. Rename Speaker A/B to real names and future meetings recognize their voiceprints.</span>
+              </p>
+            </article>
+            <article class="feature" data-reveal>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.75 9.776c.112-.017.227-.026.344-.026h15.812c.117 0 .232.009.344.026m-16.5 0a2.25 2.25 0 0 0-1.883 2.542l.857 6a2.25 2.25 0 0 0 2.227 1.932H19.05a2.25 2.25 0 0 0 2.227-1.932l.857-6a2.25 2.25 0 0 0-1.883-2.542m-16.5 0V6A2.25 2.25 0 0 1 6 3.75h3.879a1.5 1.5 0 0 1 1.06.44l2.122 2.12a1.5 1.5 0 0 0 1.06.44H18A2.25 2.25 0 0 1 20.25 9v.776" /></svg>
+              <h3><span class="zh" lang="zh-CN">本地录音，也能整理。</span><span class="en" lang="en">Your own recordings, cleaned up too.</span></h3>
+              <p>
+                <span class="zh" lang="zh-CN">打开本地录音（MP3、AAC、M4A、FLAC、WAV、OGG 等），离线解码存入转写库，自动排队做说话人分离、重新断句与翻译。</span
+                ><span class="en" lang="en">Open a local recording (MP3, AAC, M4A, FLAC, WAV, OGG, and more) to decode it offline into the library and queue speaker separation, re-segmentation, and translation.</span>
+              </p>
+            </article>
+            <article class="feature" data-reveal style="--d: 60ms">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.042A8.967 8.967 0 0 0 6 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 0 1 6 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 0 1 6-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0 0 18 18a8.967 8.967 0 0 0-6 2.292m0-14.25v14.25" /></svg>
+              <h3><span class="zh" lang="zh-CN">字典，统一译名与说话人。</span><span class="en" lang="en">A dictionary for names and terms.</span></h3>
+              <p>
+                <span class="zh" lang="zh-CN">声纹字典只存本机，用于识别说话人并可在悬浮窗字幕前显示；术语字典按语言方向固定译名，实时翻译与会议转写后处理都会生效。</span
+                ><span class="en" lang="en">The voiceprint dictionary stays on this device and can show speaker names ahead of overlay subtitles. The glossary pins preferred translations per language direction for both live translation and post-meeting processing.</span>
               </p>
             </article>
           </div>
@@ -868,7 +920,7 @@
             <article class="step" data-reveal style="--d: 120ms">
               <p class="step-index">03</p>
               <h3><span class="zh" lang="zh-CN">按下开始</span><span class="en" lang="en">Press start</span></h3>
-              <p><span class="zh" lang="zh-CN">悬浮字幕窗出现在屏幕上；锁定后鼠标直接穿透，不挡点击。</span><span class="en" lang="en">The floating subtitle window appears on screen. Lock it and clicks pass through.</span></p>
+              <p><span class="zh" lang="zh-CN">悬浮字幕窗出现在屏幕上；开始菜单可选即时转写或会议转写，锁定后鼠标直接穿透，不挡点击。停止后转写自动存入本地转写库。</span><span class="en" lang="en">The floating subtitle window appears on screen; the start menu offers live or meeting transcription. Lock it and clicks pass through. When you stop, the transcript lands in your local library.</span></p>
             </article>
           </div>
         </div>
@@ -955,8 +1007,8 @@
               <span class="zh" lang="zh-CN">模型在本地，声音不出门。</span><span class="en" lang="en">Local models. Private audio.</span>
             </h2>
             <p class="lede">
-              <span class="zh" lang="zh-CN">识别与翻译都在本机完成。没有账号，也没有音频上传链路。</span
-              ><span class="en" lang="en">Recognition and translation run locally. No account, no upload path.</span>
+              <span class="zh" lang="zh-CN">识别、翻译与说话人分离都在本机完成。没有账号，也没有音频上传链路。</span
+              ><span class="en" lang="en">Recognition, translation, and speaker separation run locally. No account, no upload path.</span>
             </p>
           </header>
           <div class="privacy-layout" id="privacy">
@@ -967,11 +1019,11 @@
 
           <div class="model-table-block" data-reveal>
             <div class="model-table-head">
-              <h3><span class="zh" lang="zh-CN">ASR 与 MT 模型一览</span><span class="en" lang="en">ASR and MT model lineup</span></h3>
+              <h3><span class="zh" lang="zh-CN">ASR、MT 与说话人模型一览</span><span class="en" lang="en">ASR, MT and diarization model lineup</span></h3>
             </div>
             <div class="model-table-wrap">
               <table class="model-table">
-                <caption class="sr-only">ASR 与 MT 模型一览 · ASR and MT model lineup</caption>
+                <caption class="sr-only">ASR、MT 与说话人模型一览 · ASR, MT and diarization model lineup</caption>
                 <thead>
                   <tr>
                     <th><span class="zh" lang="zh-CN">模型</span><span class="en" lang="en">Model</span></th>
@@ -1024,6 +1076,23 @@
                     <td>Apache-2.0</td>
                     <td><span class="zh" lang="zh-CN">适合能接受句末出字的多语言长音频与事后整理。</span><span class="en" lang="en">Best for multilingual long audio and later review, where sentence-level output is fine.</span></td>
                   </tr>
+                  <tr class="group"><td colspan="6"><span class="zh" lang="zh-CN">人声分离 · Diarization</span><span class="en" lang="en">Voice separation · Diarization</span></td></tr>
+                  <tr>
+                    <td><strong><span class="zh" lang="zh-CN">pyannote 分段模型</span><span class="en" lang="en">pyannote segmentation</span></strong></td>
+                    <td><span class="zh" lang="zh-CN">会后</span><span class="en" lang="en">Post-meeting</span></td>
+                    <td>—</td>
+                    <td><span class="num">6.6 MB / 7.2 MB</span></td>
+                    <td>MIT</td>
+                    <td><span class="zh" lang="zh-CN">会后离线切分说话人，自愿下载。</span><span class="en" lang="en">Offline speaker segmentation after a session; optional download.</span></td>
+                  </tr>
+                  <tr>
+                    <td><strong><span class="zh" lang="zh-CN">3D-Speaker CAM++ 声纹模型</span><span class="en" lang="en">3D-Speaker CAM++ embedding</span></strong></td>
+                    <td><span class="zh" lang="zh-CN">会后</span><span class="en" lang="en">Post-meeting</span></td>
+                    <td><span class="zh" lang="zh-CN">中英</span><span class="en" lang="en">ZH · EN</span></td>
+                    <td><span class="num">27 MB / 27 MB</span></td>
+                    <td>Apache-2.0</td>
+                    <td><span class="zh" lang="zh-CN">说话人嵌入，用于分段与后续声纹匹配。</span><span class="en" lang="en">Speaker embeddings for diarization and later voice matching.</span></td>
+                  </tr>
                   <tr class="group"><td colspan="6"><span class="zh" lang="zh-CN">机器翻译 · MT</span><span class="en" lang="en">Machine translation · MT</span></td></tr>
                   <tr>
                     <td><strong><span class="zh" lang="zh-CN">OPUS-MT 基础版</span><span class="en" lang="en">OPUS-MT base</span></strong><span class="tag"><span class="zh" lang="zh-CN">内置</span><span class="en" lang="en">bundled</span></span></td>
@@ -1061,8 +1130,8 @@
               </table>
             </div>
             <p class="model-table-note">
-              <span class="zh" lang="zh-CN">macOS 26+ 还可使用系统语音识别与系统翻译，语言由系统管理，不计入上表。</span
-              ><span class="en" lang="en">On macOS 26 or later, system speech recognition and system translation are also available; their languages are managed by the OS and are not listed above.</span>
+              <span class="zh" lang="zh-CN">macOS 26+ 还可使用系统语音识别与系统翻译，语言由系统管理，不计入上表。说话人模型仅用于会议转写的人声分离与声纹匹配；声纹与术语字典只保存在本机。</span
+              ><span class="en" lang="en">On macOS 26 or later, system speech recognition and system translation are also available; their languages are managed by the OS and are not listed above. The speaker models are used only for meeting voice separation and voiceprint matching; voiceprints and glossaries stay on this device.</span>
             </p>
           </div>
         </div>
@@ -1191,8 +1260,22 @@
               <details name="faq">
                 <summary><span class="zh" lang="zh-CN">音频会上传吗？</span><span class="en" lang="en">Is my audio uploaded?</span></summary>
                 <p>
-                  <span class="zh" lang="zh-CN">识别与翻译都在本机完成，离线可用，只有模型下载、更新与错误上报需要联网；<br>Aptabase 匿名统计与 Sentry 崩溃报告不含音频与转写文本，可在「通用 → 隐私」关闭。</span
-                  ><span class="en" lang="en">Recognition and translation run locally and work offline; only model downloads, updates, and error reports need the network.<br>Anonymous Aptabase stats and Sentry crash reports exclude audio and transcript text and can be disabled under General → Privacy.</span>
+                  <span class="zh" lang="zh-CN">识别与翻译都在本机完成，离线可用，只有模型下载、更新与错误上报需要联网；转写、会议录音、声纹与术语字典都只保存在本机。<br>Aptabase 匿名统计与 Sentry 崩溃报告不含音频与转写文本，可在「通用 → 隐私」关闭。</span
+                  ><span class="en" lang="en">Recognition and translation run locally and work offline; only model downloads, updates, and error reports need the network. Transcripts, meeting recordings, voiceprints, and glossaries stay on this device.<br>Anonymous Aptabase stats and Sentry crash reports exclude audio and transcript text and can be disabled under General → Privacy.</span>
+                </p>
+              </details>
+              <details name="faq">
+                <summary><span class="zh" lang="zh-CN">转写保存在哪里？</span><span class="en" lang="en">Where are transcripts saved?</span></summary>
+                <p>
+                  <span class="zh" lang="zh-CN">每次停止转写都会把定稿段落写入 <code>~/AudioScript/YYYY/YYYY-MM-DD-HHmmss.md</code>，可在「会议转写」视图搜索、阅读、直接编辑源码或删除（移入系统废纸篓）。会议转写另存同目录 WAV 录音。声纹字典（<code>voiceprints.json</code>）与术语字典（<code>glossary.json</code>）只保存在本机应用数据目录，不上传。</span
+                  ><span class="en" lang="en">Every stop writes the final segments to <code>~/AudioScript/YYYY/YYYY-MM-DD-HHmmss.md</code>. In the Meetings view you can search, read, edit the Markdown source directly, or delete entries to the system Trash. Meeting transcripts keep a WAV recording beside the Markdown. The voiceprint dictionary (<code>voiceprints.json</code>) and glossary (<code>glossary.json</code>) stay in local app data and are never uploaded.</span>
+                </p>
+              </details>
+              <details name="faq">
+                <summary><span class="zh" lang="zh-CN">会议转写和人声分离怎么用？</span><span class="en" lang="en">How do meeting transcription and voice separation work?</span></summary>
+                <p>
+                  <span class="zh" lang="zh-CN">点开开始按钮的下拉菜单选择「会议转写」，会话期间会在本地录制 16 kHz 单声道 WAV。停止后在「会议转写」视图点击「人声分离」，离线用 pyannote 分段与 3D-Speaker 声纹模型重新断句、区分说话人并重新翻译；需先在「模型」页下载这两个说话人模型。给说话人改名会记住声纹，下次会议自动匹配。也可以在「会议转写」视图打开本地录音（MP3、AAC、M4A、FLAC、WAV、OGG 等），自动排队做说话人分离、重新断句与翻译。</span
+                  ><span class="en" lang="en">Open the start button menu and choose Meeting transcription; the session records a local 16 kHz mono WAV. After stopping, click Voice separation in the Meetings view to re-segment, separate speakers, and re-translate offline with the pyannote segmentation and 3D-Speaker embedding models — download both speaker models first from the Models page. Renaming a speaker stores a voiceprint for future meetings. You can also open a local recording (MP3, AAC, M4A, FLAC, WAV, OGG, and more) from the Meetings view to queue speaker separation, re-segmentation, and translation.</span>
                 </p>
               </details>
               <details name="faq">
@@ -1272,8 +1355,8 @@
               <span class="brand-cn zh" lang="zh-CN">声稿</span>
             </a>
             <p>
-              <span class="zh" lang="zh-CN">本地优先的实时翻译转写与双语悬浮字幕软件。</span
-              ><span class="en" lang="en">Local-first real-time translation and transcription with bilingual floating subtitles.</span>
+              <span class="zh" lang="zh-CN">本地优先的实时翻译转写、双语悬浮字幕与会议转写库。</span
+              ><span class="en" lang="en">Local-first live transcription, bilingual floating subtitles, and a local meeting transcript library.</span>
             </p>
           </div>
           <nav class="footer-links" aria-label="资源 / Resources">
@@ -1308,11 +1391,11 @@
         const META = {
           zh: {
             title: 'AudioScript 声稿 — 离线实时转写与双语悬浮字幕',
-            desc: 'AudioScript 声稿是一款离线优先的实时转写与双语悬浮字幕桌面应用：监听电脑正在播放的声音，把外语播客、视频与会议实时变成原文与译文。识别与翻译都在本机完成，内置中英文模型，可选 29+ 种语言，支持 macOS、Windows、Linux。',
+            desc: 'AudioScript 声稿是一款离线优先的桌面应用：监听电脑系统声音、应用、麦克风实时输出双语字幕；会议转写可本地录音、会后离线人声分析，转写自动存入本地。内置中英文模型开箱即用，可选 29+ 种语言，支持 macOS、Windows、Linux。',
           },
           en: {
             title: 'AudioScript — Offline real-time transcription and bilingual subtitles',
-            desc: 'AudioScript is an offline-first desktop app that turns whatever your computer is playing into live bilingual subtitles. Recognition and translation run entirely on your machine. Chinese and English models are built in, with 29+ languages available, on macOS, Windows, and Linux.',
+            desc: 'AudioScript is an offline-first desktop app that turns system audio, app audio, and your microphone into live bilingual subtitles. Meeting mode records locally and runs voice analysis offline afterwards, with transcripts saved locally. Chinese and English models work out of the box, with 29+ languages available, on macOS, Windows, and Linux.',
           },
         }
 
