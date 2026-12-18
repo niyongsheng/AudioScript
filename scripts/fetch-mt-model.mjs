@@ -15,6 +15,7 @@ const VENV_BIN = join(VENV, IS_WIN ? 'Scripts' : 'bin')
 const PYTHON = IS_WIN ? 'python' : 'python3'
 const PY = join(VENV_BIN, IS_WIN ? 'python.exe' : 'python')
 const TOK_CACHE = join(ROOT, '.cache', 'mt')
+const MODEL_SRC_DIR = join(ROOT, '.cache', 'mt-src')
 
 const force = process.argv.includes('--force')
 const multilingual = process.argv.includes('--multilingual')
@@ -54,6 +55,34 @@ from tokenizers import SentencePieceUnigramTokenizer
 tok = SentencePieceUnigramTokenizer.from_spm(sys.argv[1])
 tok.save(sys.argv[2])
 `
+
+const PREPARE_MODEL_SCRIPT = `
+import os, sys
+from huggingface_hub import snapshot_download
+repo, dest = sys.argv[1], sys.argv[2]
+snapshot_download(
+    repo_id=repo,
+    local_dir=dest,
+    allow_patterns=["*.json", "*.txt", "*.spm", "*.model", "*.jinja", "*.safetensors", "pytorch_model.bin"],
+)
+bin_path = os.path.join(dest, "pytorch_model.bin")
+if os.path.exists(bin_path) and not any(n.endswith(".safetensors") for n in os.listdir(dest)):
+    import torch
+    from safetensors.torch import save_file
+    state = torch.load(bin_path, map_location="cpu", weights_only=False)
+    tensors = {k: v.detach().clone().contiguous() for k, v in state.items()}
+    save_file(tensors, os.path.join(dest, "model.safetensors"))
+    os.remove(bin_path)
+`
+
+async function prepareModelSource(repo) {
+  const dest = join(MODEL_SRC_DIR, repo.replace(/[^A-Za-z0-9._-]+/g, '--'))
+  await rm(dest, { recursive: true, force: true })
+  await mkdir(dest, { recursive: true })
+  process.stdout.write(`📥 准备模型源：${repo}\n`)
+  run(PY, ['-c', PREPARE_MODEL_SCRIPT, repo, dest])
+  return dest
+}
 
 async function exists(p) {
   try {
@@ -151,9 +180,10 @@ async function convert(pair) {
   await rm(out, { recursive: true, force: true })
 
   process.stdout.write(`⬇️  转换 ${pair.note}（下载 fp32 权重 + 转 int8）…\n`)
+  const srcDir = await prepareModelSource(pair.hf)
   run(join(VENV_BIN, IS_WIN ? 'ct2-transformers-converter.exe' : 'ct2-transformers-converter'), [
     '--model',
-    pair.hf,
+    srcDir,
     '--output_dir',
     out,
     '--quantization',
@@ -191,9 +221,10 @@ async function convertAndPackage({ hf, root, dirName, url, label, required, copy
     await mkdir(root, { recursive: true })
     await rm(out, { recursive: true, force: true })
     process.stdout.write(`⬇️  转换 ${hf}（下载 fp32 权重 + 转 int8，首次较久）…\n`)
+    const srcDir = await prepareModelSource(hf)
     run(join(VENV_BIN, IS_WIN ? 'ct2-transformers-converter.exe' : 'ct2-transformers-converter'), [
       '--model',
-      hf,
+      srcDir,
       '--output_dir',
       out,
       '--quantization',
