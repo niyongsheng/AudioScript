@@ -139,6 +139,21 @@ export const zhCN = {
   'whatsNew.legacyCpuBody': '没有 AVX2 的 Intel 处理器会自动关闭 MKL、改用 ruy，不再以 0xc000001d 崩溃。',
   'whatsNew.platformCleanupTitle': '按平台隐藏不适用功能',
   'whatsNew.platformCleanupBody': '权限面板、欢迎引导、更新说明和「始终置顶」状态只在支持它们的系统上显示。',
+  'whatsNew.libraryTitle': '会议转写与本地转写库',
+  'whatsNew.libraryBody':
+    '开始菜单新增「会议转写」，本地录音结束后自动保存到 ~/AudioScript；转写页的「会议转写」视图可搜索、阅读、直接编辑 Markdown 或移入废纸篓。',
+  'whatsNew.diarizationTitle': '人声分离与声纹识别',
+  'whatsNew.diarizationBody':
+    '下载可选的人声分离模型后，可在会议记录中手动触发离线人声分离，按说话人重新断句与翻译；给说话人命名会记住声纹，下次自动识别。',
+  'whatsNew.importAudioTitle': '打开本地录音',
+  'whatsNew.importAudioBody':
+    '在会议转写视图打开本地录音（MP3 / AAC / M4A / FLAC / WAV / OGG），离线解码后自动按会议转写重新断句、区分说话人并翻译。',
+  'whatsNew.glossaryTitle': '字典：术语与声纹',
+  'whatsNew.glossaryBody':
+    '新增「字典」页：术语字典按语言方向固定译名，实时翻译与会议后处理都生效；声纹字典只保存在本机，可在悬浮窗字幕前显示匹配到的说话人。',
+  'whatsNew.guardTitle': '语言不符与回声提醒',
+  'whatsNew.guardBody':
+    '识别结果更像其他语言或语速异常时提示调整源语言并跳过对应段落的翻译；外放时使用「麦克风 + 系统声音」会提醒可能重复收音。会话期间还会阻止系统空闲休眠。',
   'whatsNew.viewNotes': '查看完整更新说明',
   'whatsNew.continue': '继续',
 

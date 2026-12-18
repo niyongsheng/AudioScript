@@ -3570,147 +3570,466 @@ messages! {
 
     SessionLibraryDirMissing {
         zh_cn: "无法确定转写库目录（缺少用户主目录或应用数据目录）",
-        en: "Could not determine the transcript library directory (missing home or app data directory)"
+        en: "Could not determine the transcript library directory (missing home or app data directory)",
+        zh_tw: "無法確定轉寫庫目錄（缺少使用者主目錄或應用程式資料目錄）",
+        ja: "文字起こしライブラリのフォルダーを解決できません（ホームフォルダーまたはアプリのデータフォルダーがありません）",
+        ko: "전사 라이브러리 디렉터리를 확인할 수 없습니다(사용자 홈 또는 앱 데이터 디렉터리 누락)",
+        fr: "Impossible de déterminer le dossier de la bibliothèque de transcriptions (dossier personnel ou dossier de données de l’application manquant)",
+        de: "Verzeichnis der Transkriptbibliothek konnte nicht ermittelt werden (Benutzer- oder App-Datenverzeichnis fehlt)",
+        es: "No se puede determinar el directorio de la biblioteca de transcripciones (falta el directorio personal o de datos de la aplicación)",
+        pt_br: "Não foi possível determinar a pasta da biblioteca de transcrições (falta a pasta do usuário ou a pasta de dados do aplicativo)",
+        ru: "Не удалось определить папку библиотеки транскрипций (отсутствует домашняя папка или папка данных приложения)",
+        it: "Impossibile determinare la cartella della libreria delle trascrizioni (mancano la directory home o la cartella dati dell’app)",
+        id: "Tidak dapat menentukan folder pustaka transkripsi (folder home atau data aplikasi tidak ada)",
+        ar: "تعذر تحديد مجلد مكتبة النسخ (مجلد المستخدم الرئيسي أو مجلد بيانات التطبيق مفقود)"
     },
 
     DebugDirMissing {
         zh_cn: "无法确定应用数据目录",
-        en: "Could not determine the app data directory"
+        en: "Could not determine the app data directory",
+        zh_tw: "無法確定應用程式資料目錄",
+        ja: "アプリのデータフォルダーを解決できません",
+        ko: "앱 데이터 디렉터리를 확인할 수 없습니다",
+        fr: "Impossible de déterminer le dossier de données de l’application",
+        de: "App-Datenverzeichnis konnte nicht ermittelt werden",
+        es: "No se puede determinar el directorio de datos de la aplicación",
+        pt_br: "Não foi possível determinar a pasta de dados do aplicativo",
+        ru: "Не удалось определить папку данных приложения",
+        it: "Impossibile determinare la cartella dati dell’app",
+        id: "Tidak dapat menentukan folder data aplikasi",
+        ar: "تعذر تحديد مجلد بيانات التطبيق"
     },
 
     DebugDirCreateFailed {
         zh_cn: "无法创建调试目录：{0}",
-        en: "Failed to create debug directory: {0}"
+        en: "Failed to create debug directory: {0}",
+        zh_tw: "無法建立偵錯目錄：{0}",
+        ja: "デバッグフォルダーの作成に失敗しました：{0}",
+        ko: "디버그 디렉터리를 만들지 못했습니다: {0}",
+        fr: "Impossible de créer le dossier de débogage : {0}",
+        de: "Debug-Verzeichnis konnte nicht erstellt werden: {0}",
+        es: "No se pudo crear el directorio de depuración: {0}",
+        pt_br: "Falha ao criar a pasta de depuração: {0}",
+        ru: "Не удалось создать папку отладки: {0}",
+        it: "Impossibile creare la cartella di debug: {0}",
+        id: "Gagal membuat folder debug: {0}",
+        ar: "فشل إنشاء مجلد التصحيح: {0}"
     },
 
     LibraryTranscriptMissing {
         zh_cn: "转写记录不存在：{0}",
-        en: "Transcript not found: {0}"
+        en: "Transcript not found: {0}",
+        zh_tw: "轉寫紀錄不存在：{0}",
+        ja: "文字起こし記録が見つかりません：{0}",
+        ko: "전사 기록을 찾을 수 없습니다: {0}",
+        fr: "Transcription introuvable : {0}",
+        de: "Transkript nicht gefunden: {0}",
+        es: "No se encontró la transcripción: {0}",
+        pt_br: "Transcrição não encontrada: {0}",
+        ru: "Транскрипция не найдена: {0}",
+        it: "Trascrizione non trovata: {0}",
+        id: "Transkripsi tidak ditemukan: {0}",
+        ar: "النص المنسوخ غير موجود: {0}"
     },
 
     LibraryEditInvalidId {
         zh_cn: "编辑内容必须保留 frontmatter 中原有的 id：{0}",
-        en: "Edited Markdown must keep the frontmatter id: {0}"
+        en: "Edited Markdown must keep the frontmatter id: {0}",
+        zh_tw: "編輯內容必須保留 frontmatter 中原有的 id：{0}",
+        ja: "編集内容では frontmatter の元の id をそのままにしてください：{0}",
+        ko: "편집한 Markdown에 frontmatter의 기존 id가 유지되어야 합니다: {0}",
+        fr: "Le contenu modifié doit conserver l’id d’origine du frontmatter : {0}",
+        de: "Bearbeitetes Markdown muss die id im frontmatter behalten: {0}",
+        es: "El Markdown editado debe conservar el id original del frontmatter: {0}",
+        pt_br: "O conteúdo editado deve manter o id original do frontmatter: {0}",
+        ru: "Отредактированный Markdown должен сохранять исходный id во frontmatter: {0}",
+        it: "Il Markdown modificato deve mantenere l’id del frontmatter: {0}",
+        id: "Markdown yang diedit harus mempertahankan id frontmatter: {0}",
+        ar: "يجب أن يحتفظ نص Markdown المحرَّر بقيمة id الأصلية في frontmatter: {0}"
     },
 
     LibraryOperationFailed {
         zh_cn: "转写库操作失败：{0}",
-        en: "Transcript library operation failed: {0}"
+        en: "Transcript library operation failed: {0}",
+        zh_tw: "轉寫庫操作失敗：{0}",
+        ja: "文字起こしライブラリの操作に失敗しました：{0}",
+        ko: "전사 라이브러리 작업에 실패했습니다: {0}",
+        fr: "Échec de l’opération sur la bibliothèque de transcriptions : {0}",
+        de: "Vorgang in der Transkriptbibliothek fehlgeschlagen: {0}",
+        es: "Error en la operación de la biblioteca de transcripciones: {0}",
+        pt_br: "Falha na operação da biblioteca de transcrições: {0}",
+        ru: "Ошибка операции с библиотекой транскрипций: {0}",
+        it: "Operazione sulla libreria delle trascrizioni non riuscita: {0}",
+        id: "Operasi pustaka transkripsi gagal: {0}",
+        ar: "فشلت عملية مكتبة النسخ: {0}"
     },
 
     LibraryUnknownSpeaker {
         zh_cn: "找不到说话人：{0}",
-        en: "Speaker not found: {0}"
+        en: "Speaker not found: {0}",
+        zh_tw: "找不到說話人：{0}",
+        ja: "話者が見つかりません：{0}",
+        ko: "화자를 찾을 수 없습니다: {0}",
+        fr: "Locuteur introuvable : {0}",
+        de: "Sprecher nicht gefunden: {0}",
+        es: "No se encontró el hablante: {0}",
+        pt_br: "Falante não encontrado: {0}",
+        ru: "Спикер не найден: {0}",
+        it: "Parlante non trovato: {0}",
+        id: "Pembicara tidak ditemukan: {0}",
+        ar: "المتحدث غير موجود: {0}"
     },
 
     LibraryInvalidSpeakerName {
         zh_cn: "说话人名称无效：{0}（不能为空，且不能包含 * [ ] 或换行）",
-        en: "Invalid speaker name: {0} (must not be empty or contain * [ ] or line breaks)"
+        en: "Invalid speaker name: {0} (must not be empty or contain * [ ] or line breaks)",
+        zh_tw: "說話人名稱無效：{0}（不能為空，且不能包含 * [ ] 或換行）",
+        ja: "話者名が無効です：{0}（空欄や * [ ]、改行は使用できません）",
+        ko: "화자 이름이 유효하지 않습니다: {0} (비어 있을 수 없으며 * [ ] 또는 줄바꿈을 포함할 수 없습니다)",
+        fr: "Nom de locuteur invalide : {0} (ne doit pas être vide ni contenir * [ ] ou des retours à la ligne)",
+        de: "Ungültiger Sprechername: {0} (darf nicht leer sein und keine * [ ] oder Zeilenumbrüche enthalten)",
+        es: "Nombre de hablante no válido: {0} (no puede estar vacío ni contener * [ ] o saltos de línea)",
+        pt_br: "Nome de falante inválido: {0} (não pode ficar vazio nem conter * [ ] ou quebras de linha)",
+        ru: "Недопустимое имя спикера: {0} (не должно быть пустым и не может содержать * [ ] или переносы строк)",
+        it: "Nome del parlante non valido: {0} (non può essere vuoto né contenere * [ ] o interruzioni di riga)",
+        id: "Nama pembicara tidak valid: {0} (tidak boleh kosong atau mengandung * [ ] atau baris baru)",
+        ar: "اسم المتحدث غير صالح: {0} (لا يمكن أن يكون فارغًا أو يحتوي على * [ ] أو أسطر جديدة)"
     },
 
     LibraryInvalidTitle {
         zh_cn: "标题不能为空",
-        en: "Title must not be empty"
+        en: "Title must not be empty",
+        zh_tw: "標題不能為空",
+        ja: "タイトルは空にできません",
+        ko: "제목은 비워 둘 수 없습니다",
+        fr: "Le titre ne doit pas être vide",
+        de: "Titel darf nicht leer sein",
+        es: "El título no puede estar vacío",
+        pt_br: "O título não pode ficar vazio",
+        ru: "Заголовок не может быть пустым",
+        it: "Il titolo non può essere vuoto",
+        id: "Judul tidak boleh kosong",
+        ar: "لا يمكن أن يكون العنوان فارغًا"
     },
 
     VoicePrintNotFound {
         zh_cn: "声纹不存在：{0}",
-        en: "Voiceprint not found: {0}"
+        en: "Voiceprint not found: {0}",
+        zh_tw: "聲紋不存在：{0}",
+        ja: "声紋が見つかりません：{0}",
+        ko: "성문이 존재하지 않습니다: {0}",
+        fr: "Empreinte vocale introuvable : {0}",
+        de: "Stimmabdruck nicht gefunden: {0}",
+        es: "No se encontró la huella de voz: {0}",
+        pt_br: "Impressão vocal não encontrada: {0}",
+        ru: "Голосовой отпечаток не найден: {0}",
+        it: "Impronta vocale non trovata: {0}",
+        id: "Sidik suara tidak ditemukan: {0}",
+        ar: "البصمة الصوتية غير موجودة: {0}"
     },
 
     VoicePrintInvalidName {
         zh_cn: "声纹名称无效：不能为空、不能超过 80 个字符或包含换行",
-        en: "Invalid voiceprint name: must not be empty, exceed 80 characters, or contain line breaks"
+        en: "Invalid voiceprint name: must not be empty, exceed 80 characters, or contain line breaks",
+        zh_tw: "聲紋名稱無效：不能為空、不能超過 80 個字元或包含換行",
+        ja: "声紋名が無効です：空欄、80 文字を超える長さ、改行は使用できません",
+        ko: "성문 이름이 유효하지 않습니다: 비어 있을 수 없으며 80자를 초과하거나 줄바꿈을 포함할 수 없습니다",
+        fr: "Nom d’empreinte vocale invalide : ne doit pas être vide, ni dépasser 80 caractères, ni contenir de retour à la ligne",
+        de: "Ungültiger Stimmabdruck-Name: darf nicht leer sein, höchstens 80 Zeichen lang sein und keine Zeilenumbrüche enthalten",
+        es: "Nombre de huella de voz no válido: no puede estar vacío, superar los 80 caracteres ni contener saltos de línea",
+        pt_br: "Nome de impressão vocal inválido: não pode ficar vazio, exceder 80 caracteres ou conter quebras de linha",
+        ru: "Недопустимое имя голосового отпечатка: оно не должно быть пустым, превышать 80 символов или содержать переносы строк",
+        it: "Nome dell’impronta vocale non valido: non può essere vuoto, superare 80 caratteri o contenere interruzioni di riga",
+        id: "Nama sidik suara tidak valid: tidak boleh kosong, lebih dari 80 karakter, atau mengandung baris baru",
+        ar: "اسم البصمة الصوتية غير صالح: يجب ألا يكون فارغًا أو يتجاوز 80 حرفًا أو يحتوي على أسطر جديدة"
     },
 
     VoicePrintDuplicateName {
         zh_cn: "已存在同名声纹：{0}",
-        en: "A voiceprint with this name already exists: {0}"
+        en: "A voiceprint with this name already exists: {0}",
+        zh_tw: "已存在同名聲紋：{0}",
+        ja: "同じ名前の声紋がすでに存在します：{0}",
+        ko: "같은 이름의 성문이 이미 있습니다: {0}",
+        fr: "Une empreinte vocale portant ce nom existe déjà : {0}",
+        de: "Ein Stimmabdruck mit diesem Namen existiert bereits: {0}",
+        es: "Ya existe una huella de voz con ese nombre: {0}",
+        pt_br: "Já existe uma impressão vocal com este nome: {0}",
+        ru: "Голосовой отпечаток с таким именем уже существует: {0}",
+        it: "Esiste già un’impronta vocale con questo nome: {0}",
+        id: "Sidik suara dengan nama ini sudah ada: {0}",
+        ar: "توجد بصمة صوتية بهذا الاسم بالفعل: {0}"
     },
 
     VoicePrintOperationFailed {
         zh_cn: "声纹操作失败：{0}",
-        en: "Voiceprint operation failed: {0}"
+        en: "Voiceprint operation failed: {0}",
+        zh_tw: "聲紋操作失敗：{0}",
+        ja: "声紋の操作に失敗しました：{0}",
+        ko: "성문 작업에 실패했습니다: {0}",
+        fr: "Échec de l’opération sur l’empreinte vocale : {0}",
+        de: "Stimmabdruck-Vorgang fehlgeschlagen: {0}",
+        es: "Error en la operación de huella de voz: {0}",
+        pt_br: "Falha na operação de impressão vocal: {0}",
+        ru: "Ошибка операции с голосовым отпечатком: {0}",
+        it: "Operazione sull’impronta vocale non riuscita: {0}",
+        id: "Operasi sidik suara gagal: {0}",
+        ar: "فشلت عملية البصمة الصوتية: {0}"
     },
 
     VoicePrintSampleTooShort {
         zh_cn: "音频样本太短，请至少使用 3 秒清晰人声",
-        en: "Audio sample is too short; use at least 3 seconds of clear speech"
+        en: "Audio sample is too short; use at least 3 seconds of clear speech",
+        zh_tw: "音訊樣本太短，請至少使用 3 秒清晰人聲",
+        ja: "音声サンプルが短すぎます。3 秒以上の明瞭な音声を使用してください",
+        ko: "오디오 샘플이 너무 짧습니다. 최소 3초 이상의 선명한 음성을 사용하세요",
+        fr: "L’échantillon audio est trop court ; utilisez au moins 3 secondes de parole claire",
+        de: "Audiobeispiel ist zu kurz; verwenden Sie mindestens 3 Sekunden klare Sprache",
+        es: "La muestra de audio es demasiado corta; use al menos 3 segundos de habla clara",
+        pt_br: "A amostra de áudio é curta demais; use pelo menos 3 segundos de fala nítida",
+        ru: "Аудиообразец слишком короткий; используйте не менее 3 секунд чёткой речи",
+        it: "Il campione audio è troppo corto; usa almeno 3 secondi di parlato chiaro",
+        id: "Sampel audio terlalu pendek; gunakan setidaknya 3 detik ucapan yang jelas",
+        ar: "العينة الصوتية قصيرة جدًا؛ استخدم 3 ثوانٍ على الأقل من كلام واضح"
     },
 
     VoicePrintSampleUnusable {
         zh_cn: "无法从音频样本中提取声纹，请换一段清晰人声",
-        en: "Could not extract a voiceprint from the sample; try a clearer recording"
+        en: "Could not extract a voiceprint from the sample; try a clearer recording",
+        zh_tw: "無法從音訊樣本中擷取聲紋，請換一段清晰人聲",
+        ja: "音声サンプルから声紋を抽出できません。より明瞭な音声で試してください",
+        ko: "오디오 샘플에서 성문을 추출할 수 없습니다. 더 선명한 녹음으로 다시 시도하세요",
+        fr: "Impossible d’extraire une empreinte vocale de l’échantillon ; essayez un enregistrement plus clair",
+        de: "Aus dem Audiobeispiel konnte kein Stimmabdruck extrahiert werden; versuchen Sie es mit einer klareren Aufnahme",
+        es: "No se pudo extraer la huella de voz de la muestra; pruebe con una grabación más clara",
+        pt_br: "Não foi possível extrair uma impressão vocal da amostra; tente uma gravação mais nítida",
+        ru: "Не удалось извлечь голосовой отпечаток из образца; попробуйте более чёткую запись",
+        it: "Impossibile estrarre un’impronta vocale dal campione; prova con una registrazione più chiara",
+        id: "Tidak dapat mengekstrak sidik suara dari sampel; coba rekaman yang lebih jelas",
+        ar: "تعذر استخراج بصمة صوتية من العينة؛ جرّب تسجيلًا أوضح"
     },
 
     GlossaryInvalid {
         zh_cn: "术语内容无效：{0}",
-        en: "Invalid glossary term: {0}"
+        en: "Invalid glossary term: {0}",
+        zh_tw: "術語內容無效：{0}",
+        ja: "用語が無効です：{0}",
+        ko: "용어 내용이 유효하지 않습니다: {0}",
+        fr: "Terme de glossaire invalide : {0}",
+        de: "Ungültiger Glossarbegriff: {0}",
+        es: "Término del glosario no válido: {0}",
+        pt_br: "Termo de glossário inválido: {0}",
+        ru: "Недопустимый термин: {0}",
+        it: "Termine del glossario non valido: {0}",
+        id: "Istilah glosarium tidak valid: {0}",
+        ar: "مصطلح القاموس غير صالح: {0}"
     },
 
     GlossaryDuplicate {
         zh_cn: "该语言方向下已存在相同术语：{0}",
-        en: "A glossary term with this source already exists for this direction: {0}"
+        en: "A glossary term with this source already exists for this direction: {0}",
+        zh_tw: "該語言方向下已存在相同術語：{0}",
+        ja: "この翻訳方向には同じ元の用語がすでに存在します：{0}",
+        ko: "이 언어 방향에 같은 용어가 이미 있습니다: {0}",
+        fr: "Ce terme source existe déjà dans le glossaire pour ce sens : {0}",
+        de: "Für diese Sprachrichtung existiert bereits ein Glossarbegriff mit demselben Quellbegriff: {0}",
+        es: "Ya existe un término del glosario con ese origen para esta dirección: {0}",
+        pt_br: "Já existe um termo de glossário com esta origem para esta direção: {0}",
+        ru: "Для этого направления уже существует такой же термин: {0}",
+        it: "Esiste già un termine del glossario con questa origine per questa direzione: {0}",
+        id: "Istilah glosarium dengan sumber ini sudah ada untuk arah tersebut: {0}",
+        ar: "يوجد مصطلح بهذا المصدر بالفعل في هذا الاتجاه: {0}"
     },
 
     GlossaryNotFound {
         zh_cn: "术语不存在：{0}",
-        en: "Glossary term not found: {0}"
+        en: "Glossary term not found: {0}",
+        zh_tw: "術語不存在：{0}",
+        ja: "用語が見つかりません：{0}",
+        ko: "용어를 찾을 수 없습니다: {0}",
+        fr: "Terme de glossaire introuvable : {0}",
+        de: "Glossarbegriff nicht gefunden: {0}",
+        es: "No se encontró el término del glosario: {0}",
+        pt_br: "Termo de glossário não encontrado: {0}",
+        ru: "Термин не найден: {0}",
+        it: "Termine del glossario non trovato: {0}",
+        id: "Istilah glosarium tidak ditemukan: {0}",
+        ar: "مصطلح القاموس غير موجود: {0}"
     },
 
     GlossaryOperationFailed {
         zh_cn: "术语字典操作失败：{0}",
-        en: "Glossary operation failed: {0}"
+        en: "Glossary operation failed: {0}",
+        zh_tw: "術語字典操作失敗：{0}",
+        ja: "用語集の操作に失敗しました：{0}",
+        ko: "용어 사전 작업에 실패했습니다: {0}",
+        fr: "Échec de l’opération sur le glossaire : {0}",
+        de: "Glossar-Vorgang fehlgeschlagen: {0}",
+        es: "Error en la operación del glosario: {0}",
+        pt_br: "Falha na operação do glossário: {0}",
+        ru: "Ошибка операции со словарём терминов: {0}",
+        it: "Operazione sul glossario non riuscita: {0}",
+        id: "Operasi glosarium gagal: {0}",
+        ar: "فشلت عملية قاموس المصطلحات: {0}"
     },
 
     LibraryImportSourceMissing {
         zh_cn: "录音文件不存在：{0}",
-        en: "Audio file not found: {0}"
+        en: "Audio file not found: {0}",
+        zh_tw: "錄音檔案不存在：{0}",
+        ja: "録音ファイルが見つかりません：{0}",
+        ko: "녹음 파일을 찾을 수 없습니다: {0}",
+        fr: "Fichier audio introuvable : {0}",
+        de: "Audiodatei nicht gefunden: {0}",
+        es: "No se encontró el archivo de audio: {0}",
+        pt_br: "Arquivo de áudio não encontrado: {0}",
+        ru: "Аудиофайл не найден: {0}",
+        it: "File audio non trovato: {0}",
+        id: "File audio tidak ditemukan: {0}",
+        ar: "ملف الصوت غير موجود: {0}"
     },
 
     LibraryImportDecodeFailed {
         zh_cn: "无法读取录音文件：{0}",
-        en: "Failed to read the audio file: {0}"
+        en: "Failed to read the audio file: {0}",
+        zh_tw: "無法讀取錄音檔案：{0}",
+        ja: "録音ファイルを読み取れません：{0}",
+        ko: "녹음 파일을 읽을 수 없습니다: {0}",
+        fr: "Impossible de lire le fichier audio : {0}",
+        de: "Audiodatei konnte nicht gelesen werden: {0}",
+        es: "No se pudo leer el archivo de audio: {0}",
+        pt_br: "Falha ao ler o arquivo de áudio: {0}",
+        ru: "Не удалось прочитать аудиофайл: {0}",
+        it: "Impossibile leggere il file audio: {0}",
+        id: "Gagal membaca file audio: {0}",
+        ar: "تعذر قراءة ملف الصوت: {0}"
     },
 
     LibraryImportEmpty {
         zh_cn: "录音文件没有可解码的音频：{0}",
-        en: "The audio file contains no decodable audio: {0}"
+        en: "The audio file contains no decodable audio: {0}",
+        zh_tw: "錄音檔案沒有可解碼的音訊：{0}",
+        ja: "録音ファイルにデコードできる音声がありません：{0}",
+        ko: "녹음 파일에 디코딩할 수 있는 오디오가 없습니다: {0}",
+        fr: "Le fichier audio ne contient aucun audio décodable : {0}",
+        de: "Die Audiodatei enthält kein dekodierbares Audio: {0}",
+        es: "El archivo de audio no contiene audio decodificable: {0}",
+        pt_br: "O arquivo de áudio não contém áudio decodificável: {0}",
+        ru: "В аудиофайле нет декодируемого звука: {0}",
+        it: "Il file audio non contiene audio decodificabile: {0}",
+        id: "File audio tidak berisi audio yang dapat didekode: {0}",
+        ar: "ملف الصوت لا يحتوي على صوت قابل لفك الترميز: {0}"
     },
 
     LibraryPostprocessAudioMissing {
         zh_cn: "录音文件不存在，无法进行人声分离",
-        en: "The recording is missing; voice separation is unavailable"
+        en: "The recording is missing; voice separation is unavailable",
+        zh_tw: "錄音檔案不存在，無法進行人聲分離",
+        ja: "録音ファイルが存在しないため、話者分離を実行できません",
+        ko: "녹음 파일이 없어 화자 분리를 진행할 수 없습니다",
+        fr: "L’enregistrement est introuvable ; la séparation des voix est impossible",
+        de: "Die Aufnahme fehlt; Sprechertrennung ist nicht verfügbar",
+        es: "Falta la grabación; la separación de voces no está disponible",
+        pt_br: "A gravação está ausente; a separação de vozes não está disponível",
+        ru: "Файл записи отсутствует; разделение голосов недоступно",
+        it: "La registrazione è mancante; la separazione delle voci non è disponibile",
+        id: "Rekaman tidak ditemukan; pemisahan suara tidak tersedia",
+        ar: "التسجيل غير موجود؛ تعذر إجراء فصل المتحدثين"
     },
 
     LibraryPostprocessModelsMissing {
         zh_cn: "请先在「模型」页下载所需模型（{0}）",
-        en: "Download the required models on the Models page first ({0})"
+        en: "Download the required models on the Models page first ({0})",
+        zh_tw: "請先在「模型」頁下載所需模型（{0}）",
+        ja: "先に「モデル」ページで必要なモデルをダウンロードしてください（{0}）",
+        ko: "먼저 모델 페이지에서 필요한 모델을 다운로드하세요({0})",
+        fr: "Téléchargez d’abord les modèles requis sur la page Modèles ({0})",
+        de: "Laden Sie zuerst die erforderlichen Modelle auf der Modellseite herunter ({0})",
+        es: "Descargue primero los modelos necesarios en la página Modelos ({0})",
+        pt_br: "Baixe primeiro os modelos necessários na página Modelos ({0})",
+        ru: "Сначала скачайте необходимые модели на странице «Модели» ({0})",
+        it: "Scarica prima i modelli richiesti nella pagina Modelli ({0})",
+        id: "Unduh model yang diperlukan di halaman Model terlebih dahulu ({0})",
+        ar: "نزّل النماذج المطلوبة أولاً من صفحة «النماذج» ({0})"
     },
 
     ModelDiarizationSegmentationTitle {
         zh_cn: "Pyannote 分段",
-        en: "Pyannote segmentation"
+        en: "Pyannote segmentation",
+        zh_tw: "Pyannote 分段",
+        ja: "Pyannote セグメンテーション",
+        ko: "Pyannote 분할",
+        fr: "Segmentation Pyannote",
+        de: "Pyannote-Segmentierung",
+        es: "Segmentación de Pyannote",
+        pt_br: "Segmentação Pyannote",
+        ru: "Pyannote (сегментация)",
+        it: "Segmentazione Pyannote",
+        id: "Segmentasi Pyannote",
+        ar: "تقسيم Pyannote"
     },
 
     ModelDiarizationEmbeddingTitle {
         zh_cn: "3D-Speaker 声纹",
-        en: "3D-Speaker embedding"
+        en: "3D-Speaker embedding",
+        zh_tw: "3D-Speaker 聲紋",
+        ja: "3D-Speaker 声紋",
+        ko: "3D-Speaker 성문",
+        fr: "Empreinte 3D-Speaker",
+        de: "3D-Speaker-Stimmabdruck",
+        es: "Embedding de 3D-Speaker",
+        pt_br: "Impressão vocal 3D-Speaker",
+        ru: "3D-Speaker (эмбеддинги)",
+        it: "Impronta vocale 3D-Speaker",
+        id: "Embedding 3D-Speaker",
+        ar: "بصمة 3D-Speaker"
     },
 
     PathDiarizationLabel {
         zh_cn: "说话人模型「{0}」",
-        en: "speaker model \"{0}\""
+        en: "speaker model \"{0}\"",
+        zh_tw: "說話人模型「{0}」",
+        ja: "話者モデル「{0}」",
+        ko: "화자 모델 \"{0}\"",
+        fr: "modèle de locuteur « {0} »",
+        de: "Sprechermodell „{0}“",
+        es: "modelo de hablante «{0}»",
+        pt_br: "modelo de falante \"{0}\"",
+        ru: "модель разделения голосов \"{0}\"",
+        it: "modello di separazione delle voci \"{0}\"",
+        id: "model pembicara \"{0}\"",
+        ar: "نموذج المتحدث \"{0}\""
     },
 
     PathOptionalRemedyDiarization {
         zh_cn: "→ 打开「模型」页下载说话人模型。\n（若设置了 {0}，它也会被优先查找。）",
-        en: "→ Download the speaker models on the Models page.\n({0} is also searched first when set.)"
+        en: "→ Download the speaker models on the Models page.\n({0} is also searched first when set.)",
+        zh_tw: "→ 開啟「模型」頁下載說話人模型。\n（若設定了 {0}，它也會被優先查找。）",
+        ja: "→ 「モデル」ページで話者モデルをダウンロードしてください。\n（{0} が設定されている場合も優先的に検索されます。）",
+        ko: "→ 모델 페이지에서 화자 모델을 다운로드하세요.\n({0}이(가) 설정된 경우 먼저 검색됩니다.)",
+        fr: "→ Téléchargez les modèles de locuteurs sur la page Modèles.\n({0} est aussi recherché en premier s’il est défini.)",
+        de: "→ Laden Sie die Sprechermodelle auf der Modellseite herunter.\n({0} wird ebenfalls zuerst durchsucht, wenn gesetzt.)",
+        es: "→ Descargue los modelos de hablante en la página Modelos.\n(También se busca primero {0} si está definido.)",
+        pt_br: "→ Baixe os modelos de falante na página Modelos.\n({0} também é pesquisado primeiro quando definido.)",
+        ru: "→ Скачайте модели разделения голосов на странице «Модели».\n({0} также проверяется первым, если задан.)",
+        it: "→ Scarica i modelli di separazione delle voci nella pagina Modelli.\n({0} viene cercato per primo anche quando impostato.)",
+        id: "→ Unduh model pembicara di halaman Model.\n({0} juga akan dicari lebih dulu jika diatur.)",
+        ar: "→ نزّل نماذج المتحدثين من صفحة «النماذج».\n(يُبحث أيضًا في {0} أولاً عند تعيينه.)"
     },
 
     PathCatalogDiarization {
         zh_cn: "模型 {0} 缺少说话人文件声明",
-        en: "model {0} is missing its diarization file declaration"
+        en: "model {0} is missing its diarization file declaration",
+        zh_tw: "模型 {0} 缺少說話人檔案宣告",
+        ja: "モデル {0} に話者分離ファイルの宣言がありません",
+        ko: "모델 {0}에 화자 파일 선언이 없습니다",
+        fr: "le modèle {0} n’a pas de déclaration de fichiers de diarisation",
+        de: "Modell {0} fehlt die Dateideklaration für die Sprechertrennung",
+        es: "Al modelo {0} le falta la declaración de archivos de hablante",
+        pt_br: "o modelo {0} está sem a declaração de arquivos de separação de vozes",
+        ru: "в каталоге нет требований к файлам разделения голосов для {0}",
+        it: "al modello {0} manca la dichiarazione dei file di separazione delle voci",
+        id: "model {0} tidak memiliki deklarasi file pemisahan suara",
+        ar: "النموذج {0} يفتقد إعلان ملفات المتحدثين"
     },
 
 }

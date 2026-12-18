@@ -153,6 +153,21 @@ export const en: Messages = {
   'whatsNew.platformCleanupTitle': 'Unsupported features stay hidden',
   'whatsNew.platformCleanupBody':
     'The permissions panel, welcome gate, release notes, and always-on-top status now appear only where they apply.',
+  'whatsNew.libraryTitle': 'Meeting transcription and local transcript library',
+  'whatsNew.libraryBody':
+    'Pick Meeting transcription from the start menu to record locally and save to ~/AudioScript. The new Meetings view lets you search, read, edit Markdown directly, or move entries to the Trash.',
+  'whatsNew.diarizationTitle': 'Voice separation and voiceprints',
+  'whatsNew.diarizationBody':
+    'Download the optional speaker models, then trigger offline voice separation on a meeting. Naming a speaker remembers their voiceprint for automatic recognition next time.',
+  'whatsNew.importAudioTitle': 'Process local recordings',
+  'whatsNew.importAudioBody':
+    'Open a local recording (MP3 / AAC / M4A / FLAC / WAV / OGG) in the Meetings view to decode offline and run meeting transcription with speaker separation and translation.',
+  'whatsNew.glossaryTitle': 'Dictionary for terms and voiceprints',
+  'whatsNew.glossaryBody':
+    'The new Dictionary page manages glossary terms per language direction for both live translation and meeting post-processing. Voiceprints stay on this device and can label speakers in the overlay.',
+  'whatsNew.guardTitle': 'Language mismatch and echo alerts',
+  'whatsNew.guardBody':
+    'When speech looks like another language or the speech rate is off, the app suggests fixing the source language and skips translation for those segments. Microphone + system audio on speakers now warns about echo, and sessions keep the system awake.',
   'whatsNew.viewNotes': 'View full release notes',
   'whatsNew.continue': 'Continue',
 
@@ -160,7 +175,7 @@ export const en: Messages = {
   'transcribe.tabLive': 'Live',
   'transcribe.tabHistory': 'Meetings',
   'transcribe.viewSwitch': 'Switch transcript view',
-  'history.count': '{count} transcripts',
+  'history.count': 'Transcripts: {count}',
   'history.emptyTitle': 'No meeting transcripts yet',
   'history.emptyDetail':
     'Stop a transcript or open a local recording, and it will be saved to ~/AudioScript and appear here.',
@@ -205,8 +220,8 @@ export const en: Messages = {
   'dictionary.tabGlossary': 'Glossary',
   'dictionary.viewSwitch': 'Switch dictionary type',
   'dictionary.searchEmpty': 'No matches',
-  'dictionary.voiceprintsCount': '{count} voiceprints',
-  'dictionary.voiceprintMeetings': '{count} meetings',
+  'dictionary.voiceprintsCount': 'Voiceprints: {count}',
+  'dictionary.voiceprintMeetings': 'Meetings: {count}',
   'dictionary.voiceprintLastHeard': 'Last heard {date}',
   'dictionary.voiceprintOldModel': 'Old model',
   'dictionary.voiceprintSearchPlaceholder': 'Search voiceprints…',
@@ -239,7 +254,7 @@ export const en: Messages = {
   'dictionary.glossaryTargetLang': 'Target language',
   'dictionary.glossaryCaseSensitive': 'Case sensitive',
   'dictionary.glossaryEnabled': 'Enabled',
-  'dictionary.glossaryCount': '{count} terms',
+  'dictionary.glossaryCount': 'Terms: {count}',
   'dictionary.glossaryEmptyDetail': 'Add terms to enforce preferred translations',
   'dictionary.glossaryDeleteConfirm': 'Delete this term?',
   'dictionary.glossarySave': 'Save term',

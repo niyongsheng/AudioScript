@@ -173,6 +173,34 @@ const FEATURES_V073: readonly WhatsNewFeature[] = [
   },
 ]
 
+const FEATURES_V080: readonly WhatsNewFeature[] = [
+  {
+    icon: 'folder',
+    titleKey: 'whatsNew.libraryTitle',
+    bodyKey: 'whatsNew.libraryBody',
+  },
+  {
+    icon: 'speaker',
+    titleKey: 'whatsNew.diarizationTitle',
+    bodyKey: 'whatsNew.diarizationBody',
+  },
+  {
+    icon: 'play',
+    titleKey: 'whatsNew.importAudioTitle',
+    bodyKey: 'whatsNew.importAudioBody',
+  },
+  {
+    icon: 'book',
+    titleKey: 'whatsNew.glossaryTitle',
+    bodyKey: 'whatsNew.glossaryBody',
+  },
+  {
+    icon: 'shield',
+    titleKey: 'whatsNew.guardTitle',
+    bodyKey: 'whatsNew.guardBody',
+  },
+]
+
 const WHATS_NEW: Record<string, readonly WhatsNewFeature[]> = {
   '0.3.0': FEATURES_V030,
   '0.5.0': FEATURES_V050,
@@ -182,6 +210,7 @@ const WHATS_NEW: Record<string, readonly WhatsNewFeature[]> = {
   '0.7.1': FEATURES_V071,
   '0.7.2': FEATURES_V072,
   '0.7.3': FEATURES_V073,
+  '0.8.0': FEATURES_V080,
 }
 
 export function whatsNewFor(version: string, info: AppInfo): readonly WhatsNewFeature[] | undefined {
