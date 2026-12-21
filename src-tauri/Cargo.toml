@@ -84,7 +84,7 @@ os_info = "3"
 
 typeshare = "1"
 uuid = { version = "1", features = ["v4"] }
-flexaudio = "0.5.4"
+flexaudio = "0.8.2"
 tauri-plugin-autostart = "2.7.0"
 tauri-plugin-dialog = "2"
 # 自动更新：构建时未设 TAURI_SIGNING_PRIVATE_KEY 不会产出带签名的更新包，CI 见 build.yml。
@@ -116,7 +116,7 @@ ct2rs = { version = "0.10", default-features = false, features = [
 # 授权未决时麦克风枚举会整次失败（Microphone consent is undecided），
 # 导致只用系统声音的用户一个设备都看不到——而这是本产品的主场景。
 # 本 crate 的 list_output_devices() 只读设备属性，不需要授权。
-flexaudio-os-macos = "0.5.4"
+flexaudio-os-macos = "0.8.2"
 
 # 这是悬浮窗能浮在他人全屏应用之上的唯一途径（普通 NSWindow 不在那个 compositor group 里）。
 # ⚠️ 上游把 panel handle 标了 Send/Sync 但没真的保证主线程——原生写操作必须自己 run_on_main_thread。
@@ -165,7 +165,7 @@ libc = "0.2"
 
 [target.'cfg(windows)'.dependencies]
 # 端点环回只在打开时解析默认设备；默认输出切换后需自己重开，故直接读输出端点列表。
-flexaudio-os-windows = "0.5.4"
+flexaudio-os-windows = "0.8.2"
 # 默认通讯端点（通话软件的输出目标）不在 flexaudio 的枚举里，需要直接查 WASAPI 角色默认设备。
 # 与 flexaudio-os-windows 锁定同一版本，避免出现两份 windows crate。
 windows = { version = "=0.54.0", features = [

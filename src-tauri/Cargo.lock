@@ -1825,9 +1825,9 @@ dependencies = [
 
 [[package]]
 name = "flexaudio"
-version = "0.5.4"
+version = "0.8.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "700c96450f2ccd3c610f1d298c68e135733fb3aad326c48b5084634d4b500481"
+checksum = "77527949c070bdab02accef4bb1498fa2f00e7b447bd90f821c4ecdce63ab1e5"
 dependencies = [
  "flexaudio-core",
  "flexaudio-denoise",
@@ -1839,9 +1839,9 @@ dependencies = [
 
 [[package]]
 name = "flexaudio-core"
-version = "0.5.4"
+version = "0.8.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e6740804fc51627c72aca2eaf823e6df5d8e838e4a8f01fa31778a9a2968b844"
+checksum = "b6635a1f1cd307322b1aa4421d74d6e389600a1e834171ccd100eb9440c6bb6e"
 dependencies = [
  "bitflags 2.13.2",
  "ringbuf",
@@ -1852,18 +1852,18 @@ dependencies = [
 
 [[package]]
 name = "flexaudio-denoise"
-version = "0.5.4"
+version = "0.8.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4b109eac0e9dde9c1ad5c7c722f2f5791dce9b0fee7a4a877c06340e630a92e6"
+checksum = "4bbf0f2dec017b7e725e29bb2f08b89a2e37877579959e06076456dba37e5473"
 dependencies = [
  "nnnoiseless",
 ]
 
 [[package]]
 name = "flexaudio-mic"
-version = "0.5.4"
+version = "0.8.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1d09f611a369fded4d220ef2c7183c49e6231e66e15ea2bed58d5be36d324703"
+checksum = "9d0e0d1d1c585d3dc5f56952dc0ef1072d689af71c7310c4d8973eac03b7195e"
 dependencies = [
  "block2",
  "cpal",
@@ -1875,9 +1875,9 @@ dependencies = [
 
 [[package]]
 name = "flexaudio-os-linux"
-version = "0.5.4"
+version = "0.8.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "70fd7e5a020536b4f4b505bfe1cad3cfa7791f42290bb81fe84162ea74ea8dcb"
+checksum = "ef9769499d1e1ba15060b04bccda2ddeb8a0cde648025d0b05b25c075dd6f7bb"
 dependencies = [
  "flexaudio-core",
  "pipewire",
@@ -1885,9 +1885,9 @@ dependencies = [
 
 [[package]]
 name = "flexaudio-os-macos"
-version = "0.5.4"
+version = "0.8.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d626bc61ee630b0b88f940b2ebb6169566b7d649c9f3ec19c00f482d41e2dced"
+checksum = "7461985c37ec36459053f80b61ca3018ec92237c1c218046c0d854b139de5fdb"
 dependencies = [
  "block2",
  "flexaudio-core",
@@ -1901,9 +1901,9 @@ dependencies = [
 
 [[package]]
 name = "flexaudio-os-windows"
-version = "0.5.4"
+version = "0.8.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e49c0bf36198680d2bfff5b011f83e087a8d3d1ff108fd4692987e5e6497e69d"
+checksum = "a83958731a8cf2bc7e3ee4d82d6f6ac93cfd1955a3dcf02f6779abded8caad4d"
 dependencies = [
  "flexaudio-core",
  "windows 0.54.0",
