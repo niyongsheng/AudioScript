@@ -542,6 +542,12 @@ export const de: Partial<Messages> = {
   'history.postprocessPending': 'Ausstehend',
   'history.postprocessHint':
     'Aufnahme neu verarbeiten: Sätze neu segmentieren, Sprecher trennen und Stimmabdrücke abgleichen',
+  'history.speakerCount': 'Sprecher',
+  'history.speakerCountAuto': 'Automatisch',
+  'history.speakerCountHint':
+    'Auto nutzt einen Ähnlichkeitsschwellwert und kann eine Person in mehrere Sprecher aufteilen. Setze die Zahl, wenn du sie kennst; im Zweifel lieber höher: zu viel erzeugt meist Doppelte, zu wenig verschmilzt Personen.',
+  'history.speakerCountDominant':
+    'Ein Sprecher hat {percent} % des Sprachanteils. Wenn das mehr als eine Person ist, erhöhe die Sprecherzahl und starte die Stimmseparierung erneut.',
   'history.speakerAuto': 'Stimmabdruck-Treffer',
   'history.renameSpeaker': '„{label}“ umbenennen',
   'history.speakerNamePlaceholder': 'Sprechername',

@@ -544,6 +544,7 @@ translate_engine: {engine}             ← 可选
 - 会议转写视图 MUST 支持打开本地录音（`library_import_audio`）：离线解码为 16 kHz 单声道 PCM16 WAV 存入转写库（不改动原文件），创建待处理记录并自动排队会议转写处理（说话人分离、重新断句、翻译）；失败 MUST 保留记录与音频以便重试。
 - 手动触发人声分离 MUST 先校验说话人模型与本地 ASR 模型已安装；`postprocess-worker` MUST 重新读取库内录音，按说话人轮次切分并重新用本地 ASR 断句识别，区分说话人并匹配声纹，在有目标语言时重新翻译；成功后写入 Speaker/声纹、保留录音（不删除音频，索引 `audio` 保持指向库内文件）、清除 `postprocessPending` 与快照并广播 `transcript://library-updated`；失败 MUST 保留音频与原有 pending 状态以便重试。
 - 人声分离仅在文件未被用户手改时 MUST 以 Speaker 标注重写 Markdown 并更新索引；用户手改过的文件 MUST NOT 被覆盖。
+- 人声分离 MUST 支持在历史页的说话人数选择器中选择 `speakerCount`：0 为自动（默认，按阈值聚类），1–16 时 MUST 作为 `num_clusters` 传给离线说话人分离；超出范围的取值 MUST 回退为 0。选择器 SHOULD 提示自动模式可能把一个人拆成多个、不确定时多选；已指定人数且单个说话人语音占比 ≥80% 时 SHOULD 提示可以调高人数后重跑（经验性提示，不是缺陷判据）。`speakerCount` 在提交后处理任务时 MUST 快照进任务，排队中的任务不受之后改值影响。
 - 说话人模型为可选下载模型（`diarization-segmentation` 与 `diarization-embedding`），必须通过 `model-catalog.json` 校验（sha256 / sizeBytes / 许可证）后离线运行。
 - 「字典」页 MUST 提供「声纹字典」与「术语字典」两个视图。
 - 说话人声纹（embedding）只存本机 `<app-data>/voiceprints.json`，独立于转写库与备份且不上传；声纹字典 MUST 支持列表、搜索、重命名、单条删除与清除全部，重命名或删除 MUST 只修改字典文件，MUST NOT 改写已有 Markdown 中已写入的说话人名字。

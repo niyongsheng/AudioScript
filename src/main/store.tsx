@@ -125,6 +125,9 @@ interface Store {
   debugDump: boolean
   setDebugDump: (v: boolean) => void
 
+  speakerCount: number
+  setSpeakerCount: (v: number) => void
+
   permissions: PermissionSnapshot | null
   refreshPermission: () => Promise<void>
   speechStatus: MacSpeechStatus | null
@@ -223,6 +226,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [analyticsEnabled, setAnalyticsEnabledState] = useState(true)
   const [mklEnabled, setMklEnabledState] = useState(true)
   const [debugDump, setDebugDumpState] = useState(false)
+  const [speakerCount, setSpeakerCountState] = useState(0)
   const [permissions, setPermissions] = useState<PermissionSnapshot | null>(null)
   const [speechStatus, setSpeechStatus] = useState<MacSpeechStatus | null>(null)
   const [systemAudioProbe, setSystemAudioProbe] = useState<SystemAudioProbe | null>(null)
@@ -316,6 +320,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setAnalyticsEnabledState(p.analyticsEnabled)
         setMklEnabledState(p.mklEnabled)
         setDebugDumpState(p.debugDump ?? false)
+        setSpeakerCountState(p.speakerCount ?? 0)
         setTrackingEnabled(p.analyticsEnabled)
         if (p.deviceId) setDevice(p.deviceId)
         if (p.mixMicDeviceId) setMixMicDevice(p.mixMicDeviceId)
@@ -440,6 +445,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setDebugDumpState(next)
       void patchPrefs({ debugDump: next })
       track('setting_changed', { key: 'debug_dump', value: next ? 'on' : 'off' })
+    },
+    [patchPrefs],
+  )
+
+  const setSpeakerCount = useCallback(
+    (next: number) => {
+      setSpeakerCountState(next)
+      void patchPrefs({ speakerCount: next })
+      track('setting_changed', { key: 'speaker_count', value: next })
     },
     [patchPrefs],
   )
@@ -877,6 +891,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setMklEnabled,
       debugDump,
       setDebugDump,
+      speakerCount,
+      setSpeakerCount,
       permissions,
       refreshPermission,
       speechStatus,
@@ -961,6 +977,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setMklEnabled,
       debugDump,
       setDebugDump,
+      speakerCount,
+      setSpeakerCount,
       permissions,
       refreshPermission,
       speechStatus,

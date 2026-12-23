@@ -513,6 +513,12 @@ export const ar: Partial<Messages> = {
   'history.postprocessing': 'جارٍ فصل المتحدثين…',
   'history.postprocessPending': 'قيد الانتظار',
   'history.postprocessHint': 'إعادة معالجة التسجيل: إعادة تقسيم الجمل وفصل المتحدثين ومطابقة البصمات الصوتية',
+  'history.speakerCount': 'عدد المتحدثين',
+  'history.speakerCountAuto': 'تلقائي',
+  'history.speakerCountHint':
+    'يستخدم الوضع التلقائي عتبة تشابه وقد يقسم شخصًا واحدًا إلى عدة متحدثين. حدد العدد إن كنت تعرفه؛ وعند الشك اختر الأعلى: الزيادة غالبًا تضيف متحدثين مكررين، والنقصان يدمج أشخاصًا مختلفين.',
+  'history.speakerCountDominant':
+    'يستحوذ متحدث واحد على {percent}٪ من الكلام. إذا كان هذا أكثر من شخص واحد، فارفع عدد المتحدثين وأعد تشغيل فصل الأصوات.',
   'history.speakerAuto': 'مطابقة صوتية',
   'history.renameSpeaker': 'إعادة تسمية «{label}»',
   'history.speakerNamePlaceholder': 'اسم المتحدث',

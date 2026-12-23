@@ -535,6 +535,12 @@ export const ptBR: Partial<Messages> = {
   'history.postprocessPending': 'Pendente',
   'history.postprocessHint':
     'Reprocessar a gravação: dividir novamente as frases, separar falantes e fazer a correspondência com as impressões vocais',
+  'history.speakerCount': 'Falantes',
+  'history.speakerCountAuto': 'Automático',
+  'history.speakerCountHint':
+    'O modo Automático usa um limiar de similaridade e pode dividir uma pessoa em vários falantes. Informe o número quando souber; na dúvida, escolha mais alto: a mais costuma criar duplicados, a menos junta pessoas.',
+  'history.speakerCountDominant':
+    'Um falante concentra {percent}% da fala. Se houver mais de uma pessoa, aumente o número de falantes e execute a separação de vozes novamente.',
   'history.speakerAuto': 'correspondência vocal',
   'history.renameSpeaker': 'Renomear “{label}”',
   'history.speakerNamePlaceholder': 'Nome do falante',

@@ -540,6 +540,12 @@ export const es: Partial<Messages> = {
   'history.postprocessPending': 'Pendiente',
   'history.postprocessHint':
     'Reprocesar la grabación: volver a segmentar las frases, separar a los hablantes y buscar coincidencias con las huellas de voz',
+  'history.speakerCount': 'Hablantes',
+  'history.speakerCountAuto': 'Automático',
+  'history.speakerCountHint':
+    'El modo Automático usa un umbral de similitud y puede dividir a una persona en varios hablantes. Indica el número si lo sabes; si dudas, elige más alto: de más suele añadir duplicados, de menos fusiona personas.',
+  'history.speakerCountDominant':
+    'Un hablante concentra el {percent} % del habla. Si son varias personas, sube el número de hablantes y vuelve a ejecutar la separación de voces.',
   'history.speakerAuto': 'coincidencia de voz',
   'history.renameSpeaker': 'Renombrar «{label}»',
   'history.speakerNamePlaceholder': 'Nombre del hablante',

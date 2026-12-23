@@ -533,6 +533,12 @@ export const ru: Partial<Messages> = {
   'history.postprocessPending': 'Ожидает',
   'history.postprocessHint':
     'Повторно обработать запись: заново разбить на предложения, разделить спикеров и сопоставить голосовые отпечатки',
+  'history.speakerCount': 'Спикеры',
+  'history.speakerCountAuto': 'Авто',
+  'history.speakerCountHint':
+    'Авто использует порог сходства и может разбить одного человека на нескольких спикеров. Укажите число, если знаете; при сомнении выбирайте больше: больше обычно создаёт дубликаты, меньше объединяет людей.',
+  'history.speakerCountDominant':
+    'На одного спикера приходится {percent}% речи. Если это несколько человек, увеличьте число спикеров и запустите разделение голосов заново.',
   'history.speakerAuto': 'совпадение по голосу',
   'history.renameSpeaker': 'Переименовать «{label}»',
   'history.speakerNamePlaceholder': 'Имя спикера',
