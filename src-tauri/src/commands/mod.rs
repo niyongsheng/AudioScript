@@ -754,6 +754,7 @@ pub fn route(app: &AppHandle, name: &str, args: &Value) -> Result<Value, CmdErro
                 meta,
                 audio: Some(audio_path),
                 remember_voices: true,
+                speaker_count: prefs.speaker_count,
                 snapshot: None,
             });
             tracing::info!(
@@ -810,6 +811,7 @@ pub fn route(app: &AppHandle, name: &str, args: &Value) -> Result<Value, CmdErro
                 meta,
                 audio: Some(audio_path),
                 remember_voices: true,
+                speaker_count: prefs.speaker_count,
                 snapshot: snapshot_path,
             });
             tracing::info!(id, "manual voice separation queued");

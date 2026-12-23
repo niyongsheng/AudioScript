@@ -180,6 +180,12 @@ export const zhCN = {
   'history.postprocessing': '人声分离中…',
   'history.postprocessPending': '待处理',
   'history.postprocessHint': '重新处理录音：重新断句、区分说话人并匹配声纹',
+  'history.speakerCount': '说话人数',
+  'history.speakerCountAuto': '自动',
+  'history.speakerCountHint':
+    '自动按相似度阈值聚类，可能把一个人拆成多个。能确认人数时请手动选择；不确定时宁可多选：多选通常会多出重复说话人，少选会把不同的人合并。',
+  'history.speakerCountDominant':
+    '有一位说话人占了 {percent}% 的语音。如果听起来不止一个人，请调高说话人数后重新人声分离。',
   'history.speakerAuto': '声纹匹配',
   'history.renameSpeaker': '重命名「{label}」',
   'history.speakerNamePlaceholder': '输入说话人名称',

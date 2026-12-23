@@ -195,6 +195,12 @@ export const en: Messages = {
   'history.postprocessing': 'Separating voices…',
   'history.postprocessPending': 'Pending',
   'history.postprocessHint': 'Reprocess the recording: re-segment sentences, separate speakers, and match voiceprints',
+  'history.speakerCount': 'Speakers',
+  'history.speakerCountAuto': 'Auto',
+  'history.speakerCountHint':
+    'Auto uses a similarity threshold and can split one speaker into several. Set the count when you can; when unsure, pick higher: too many usually adds duplicates, too few merges people.',
+  'history.speakerCountDominant':
+    'One speaker holds {percent}% of the speech. If that is more than one person, raise the speaker count and run voice separation again.',
   'history.speakerAuto': 'voice match',
   'history.renameSpeaker': 'Rename “{label}”',
   'history.speakerNamePlaceholder': 'Speaker name',

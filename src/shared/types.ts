@@ -328,6 +328,7 @@ export interface Preferences {
 	analyticsEnabled: boolean;
 	mklEnabled: boolean;
 	debugDump: boolean;
+	speakerCount: number;
 }
 
 export interface PrefsPatch {
@@ -350,6 +351,7 @@ export interface PrefsPatch {
 	analyticsEnabled?: boolean;
 	mklEnabled?: boolean;
 	debugDump?: boolean;
+	speakerCount?: number;
 }
 
 export interface TranslateConfig {
@@ -471,3 +473,4 @@ export const MIN_OVERLAY_WIDTH: number = 320;
 export const MIN_OVERLAY_HEIGHT: number = 80;
 export const MAX_OVERLAY_WIDTH: number = 4096;
 export const MAX_OVERLAY_HEIGHT: number = 2160;
+export const MAX_SPEAKER_COUNT: number = 16;

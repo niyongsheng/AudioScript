@@ -294,6 +294,9 @@ pub const MAX_OVERLAY_WIDTH: u32 = 4096;
 pub const MAX_OVERLAY_HEIGHT: u32 = 2160;
 
 #[typeshare]
+pub const MAX_SPEAKER_COUNT: u32 = 16;
+
+#[typeshare]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "kebab-case")]
 pub enum AsrModelTier {
@@ -585,6 +588,7 @@ pub struct Preferences {
     pub analytics_enabled: bool,
     pub mkl_enabled: bool,
     pub debug_dump: bool,
+    pub speaker_count: u32,
 }
 
 impl Default for Preferences {
@@ -614,6 +618,7 @@ impl Default for Preferences {
             analytics_enabled: true,
             mkl_enabled: true,
             debug_dump: false,
+            speaker_count: 0,
         }
     }
 }
@@ -641,6 +646,7 @@ pub struct PrefsPatch {
     pub analytics_enabled: Option<bool>,
     pub mkl_enabled: Option<bool>,
     pub debug_dump: Option<bool>,
+    pub speaker_count: Option<u32>,
 }
 
 impl PrefsPatch {
@@ -738,6 +744,9 @@ impl PrefsPatch {
         if let Some(v) = self.debug_dump {
             p.debug_dump = v;
         }
+        if let Some(v) = self.speaker_count {
+            p.speaker_count = v;
+        }
     }
 }
 
@@ -786,6 +795,10 @@ impl Preferences {
         if let Some(g) = &mut self.overlay_geometry {
             g.size.width = g.size.width.clamp(MIN_OVERLAY_WIDTH, MAX_OVERLAY_WIDTH);
             g.size.height = g.size.height.clamp(MIN_OVERLAY_HEIGHT, MAX_OVERLAY_HEIGHT);
+        }
+
+        if self.speaker_count > MAX_SPEAKER_COUNT {
+            self.speaker_count = 0;
         }
 
         self
@@ -1017,6 +1030,58 @@ mod tests {
         }
         .sanitized();
         assert_eq!(p.source_lang, "en");
+    }
+
+    #[test]
+    fn speaker_count_out_of_range_falls_back_to_auto() {
+        let valid = Preferences {
+            speaker_count: 6,
+            ..Default::default()
+        }
+        .sanitized();
+        assert_eq!(valid.speaker_count, 6);
+
+        let at_max = Preferences {
+            speaker_count: MAX_SPEAKER_COUNT,
+            ..Default::default()
+        }
+        .sanitized();
+        assert_eq!(at_max.speaker_count, MAX_SPEAKER_COUNT);
+
+        let one = Preferences {
+            speaker_count: 1,
+            ..Default::default()
+        }
+        .sanitized();
+        assert_eq!(one.speaker_count, 1);
+
+        let auto = Preferences::default().sanitized();
+        assert_eq!(auto.speaker_count, 0);
+
+        let too_many = Preferences {
+            speaker_count: MAX_SPEAKER_COUNT + 1,
+            ..Default::default()
+        }
+        .sanitized();
+        assert_eq!(too_many.speaker_count, 0, "越界的说话人数要退回自动");
+    }
+
+    #[test]
+    fn speaker_count_patch_applies() {
+        let mut p = Preferences::default();
+        PrefsPatch {
+            speaker_count: Some(4),
+            ..Default::default()
+        }
+        .apply_to(&mut p);
+        assert_eq!(p.speaker_count, 4);
+
+        let mut unchanged = Preferences {
+            speaker_count: 3,
+            ..Default::default()
+        };
+        PrefsPatch::default().apply_to(&mut unchanged);
+        assert_eq!(unchanged.speaker_count, 3, "patch 没带说话人数时不能改原值");
     }
 
     #[test]

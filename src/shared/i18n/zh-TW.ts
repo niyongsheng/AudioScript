@@ -501,6 +501,12 @@ export const zhTW: Partial<Messages> = {
   'history.postprocessing': '人聲分離中…',
   'history.postprocessPending': '待處理',
   'history.postprocessHint': '重新處理錄音：重新斷句、區分說話人並比對聲紋',
+  'history.speakerCount': '說話人數',
+  'history.speakerCountAuto': '自動',
+  'history.speakerCountHint':
+    '自動依相似度閾值聚類，可能把一個人拆成多個。能確認人數時請手動選擇；不確定時寧可多選：多選通常會多出重複說話人，少選會把不同的人合併。',
+  'history.speakerCountDominant':
+    '有一位說話人佔了 {percent}% 的語音。如果聽起來不止一個人，請調高說話人數後重新人聲分離。',
   'history.speakerAuto': '聲紋比對',
   'history.renameSpeaker': '重新命名「{label}」',
   'history.speakerNamePlaceholder': '輸入說話人名稱',

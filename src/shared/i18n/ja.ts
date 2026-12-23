@@ -528,6 +528,12 @@ export const ja: Partial<Messages> = {
   'history.postprocessing': '話者分離中…',
   'history.postprocessPending': '処理待ち',
   'history.postprocessHint': '録音を再処理して、文の区切り直し、話者分離、声紋の照合を行います',
+  'history.speakerCount': '話者数',
+  'history.speakerCountAuto': '自動',
+  'history.speakerCountHint':
+    '自動は類似度のしきい値でクラスタリングするため、1 人を複数に分けることがあります。人数が分かるときは指定してください。迷ったら多めに選んでください：多すぎると重複した話者が増え、少なすぎると別の人がまとめられます。',
+  'history.speakerCountDominant':
+    '1 人の話者が発話時間の {percent}% を占めています。複数のように聞こえる場合は、話者数を増やして話者分離を再実行してください。',
   'history.speakerAuto': '声紋一致',
   'history.renameSpeaker': '「{label}」の名前を変更',
   'history.speakerNamePlaceholder': '話者名を入力',

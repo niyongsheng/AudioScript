@@ -529,6 +529,12 @@ export const id: Partial<Messages> = {
   'history.postprocessing': 'Memisahkan suara…',
   'history.postprocessPending': 'Tertunda',
   'history.postprocessHint': 'Proses ulang rekaman: pecah ulang kalimat, pisahkan pembicara, dan cocokkan sidik suara',
+  'history.speakerCount': 'Jumlah pembicara',
+  'history.speakerCountAuto': 'Otomatis',
+  'history.speakerCountHint':
+    'Otomatis memakai ambang kemiripan dan bisa memecah satu orang menjadi beberapa pembicara. Isi jumlahnya jika tahu; jika ragu pilih lebih tinggi: terlalu banyak biasanya menambah duplikat, terlalu sedikit menggabungkan orang.',
+  'history.speakerCountDominant':
+    'Satu pembicara memiliki {percent}% waktu bicara. Jika itu lebih dari satu orang, naikkan jumlah pembicara lalu jalankan pemisahan suara lagi.',
   'history.speakerAuto': 'cocok sidik suara',
   'history.renameSpeaker': 'Ubah nama “{label}”',
   'history.speakerNamePlaceholder': 'Nama pembicara',

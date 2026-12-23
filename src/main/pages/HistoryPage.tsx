@@ -19,11 +19,12 @@ import {
   revealPath,
 } from '@/shared/ipc'
 import { displayNameFormatter } from '@/shared/languages'
-import type { LibraryItem, LibrarySearchHit, SpeakerSummary } from '@/shared/types'
+import { type LibraryItem, type LibrarySearchHit, MAX_SPEAKER_COUNT, type SpeakerSummary } from '@/shared/types'
 import { Alert } from '@/ui/Alert'
 import { Button } from '@/ui/Button'
 import { cn } from '@/ui/cn'
 import { Icon } from '@/ui/Icon'
+import { Select } from '@/ui/Select'
 import { Spinner } from '@/ui/Spinner'
 
 function formatDuration(ms: number): string {
@@ -77,7 +78,7 @@ function sourceLabel(source: string | undefined, t: (key: MessageKey) => string)
 }
 
 export function HistoryView() {
-  const { setError } = useStore()
+  const { setError, speakerCount, setSpeakerCount } = useStore()
   const { locale, t } = useI18n()
   const [hits, setHits] = useState<LibrarySearchHit[] | null>(null)
   const [query, setQuery] = useState('')
@@ -114,6 +115,17 @@ export function HistoryView() {
   const selected = hits?.find((hit) => hit.item.id === selectedId)?.item ?? null
   const selectedSource = sourceLabel(selected?.source, t)
   const postprocessing = selectedId !== null && processingIds.has(selectedId)
+  const speakerCountOptions = [
+    { value: '0', label: t('history.speakerCountAuto') },
+    ...Array.from({ length: MAX_SPEAKER_COUNT }, (_, index) => {
+      const count = index + 1
+      return { value: String(count), label: String(count) }
+    }),
+  ]
+  const totalSpeechSeconds = speakers.reduce((sum, speaker) => sum + speaker.speechSeconds, 0)
+  const dominantSpeakerShare =
+    totalSpeechSeconds > 0 ? Math.max(...speakers.map((speaker) => speaker.speechSeconds)) / totalSpeechSeconds : 0
+  const speakerCountLooksLow = speakerCount > 1 && speakers.length > 0 && dominantSpeakerShare >= 0.8
   const saveLabel =
     saveStatus === 'saving'
       ? t('history.saving')
@@ -543,6 +555,20 @@ export function HistoryView() {
           {importing ? t('history.importing') : t('history.importAudio')}
         </Button>
         {selected?.audioPath && (
+          <div className="flex flex-wrap items-center gap-1.5" title={t('history.speakerCountHint')}>
+            <span className="text-[0.65rem] text-[var(--color-ink-2)]">{t('history.speakerCount')}</span>
+            <Select
+              label={t('history.speakerCount')}
+              value={String(speakerCount)}
+              options={speakerCountOptions}
+              onChange={(value) => setSpeakerCount(Number(value))}
+              disabled={postprocessing}
+              className="w-[5.25rem]"
+            />
+            <span className="text-[0.65rem] text-[var(--color-ink-2)]">{t('history.speakerCountHint')}</span>
+          </div>
+        )}
+        {selected?.audioPath && (
           <Button
             icon="voices"
             size="sm"
@@ -843,6 +869,11 @@ export function HistoryView() {
                   </button>
                 ))}
               </div>
+            )}
+            {speakerCountLooksLow && (
+              <Alert tone="info" className="mb-4">
+                {t('history.speakerCountDominant', { percent: Math.round(dominantSpeakerShare * 100) })}
+              </Alert>
             )}
             {renamingSpeaker && (
               <div className="mb-4 flex flex-wrap items-center gap-2 rounded-[var(--radius-ctl)] border border-[var(--color-border-subtle)] bg-[var(--color-surface-1)] p-2.5">

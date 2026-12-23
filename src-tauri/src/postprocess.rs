@@ -30,6 +30,7 @@ pub struct PostJob {
     pub meta: MarkdownMeta,
     pub audio: Option<PathBuf>,
     pub remember_voices: bool,
+    pub speaker_count: u32,
     pub snapshot: Option<PathBuf>,
 }
 
@@ -355,7 +356,8 @@ fn run_job(app: &AppHandle, job: &PostJob) -> Result<ProcessReport, String> {
     };
     let models = diarization::resolve_models(&roots)?;
     let samples = diarization::load_wav_pcm16(audio)?;
-    let diarization = diarization::diarize_samples(&models, &samples)?;
+    let requested_speakers = (job.speaker_count > 0).then_some(job.speaker_count);
+    let diarization = diarization::diarize_samples(&models, &samples, requested_speakers)?;
     let turns = diarization::build_turns(&diarization);
     if turns.is_empty() {
         return Err("diarization found no speech turns".into());
@@ -364,6 +366,7 @@ fn run_job(app: &AppHandle, job: &PostJob) -> Result<ProcessReport, String> {
         id = %job.meta.id,
         turns = turns.len(),
         speakers = diarization::speaker_letters(&diarization).len(),
+        requested_speakers = requested_speakers.unwrap_or(0),
         "voice separation turns prepared"
     );
     let mut decoded = {
@@ -602,6 +605,7 @@ mod tests {
             meta,
             audio: Some(audio.clone()),
             remember_voices: false,
+            speaker_count: 0,
             snapshot: None,
         };
         let report = process(&job, &diarization(), &decoded());
@@ -631,6 +635,7 @@ mod tests {
             meta,
             audio: Some(audio),
             remember_voices: false,
+            speaker_count: 0,
             snapshot: None,
         };
         let report = process(&job, &diarization(), &decoded);
@@ -648,6 +653,7 @@ mod tests {
             meta,
             audio: Some(audio.clone()),
             remember_voices: false,
+            speaker_count: 0,
             snapshot: None,
         };
         let report = process(&job, &diarization(), &[]);
@@ -674,6 +680,7 @@ mod tests {
             meta,
             audio: Some(audio),
             remember_voices: false,
+            speaker_count: 0,
             snapshot: None,
         };
         let report = process(&job, &diarization(), &decoded());
@@ -700,6 +707,7 @@ mod tests {
             meta,
             audio: Some(audio),
             remember_voices: true,
+            speaker_count: 0,
             snapshot: None,
         };
         let report = process(&job, &diarization(), &decoded());
@@ -740,6 +748,7 @@ mod tests {
             meta: snapshot.meta,
             audio: Some(audio_path.clone()),
             remember_voices: false,
+            speaker_count: 0,
             snapshot: Some(snapshot_path.clone()),
         };
         let report = process(&job, &diarization(), &decoded());
@@ -766,6 +775,7 @@ mod tests {
             meta: snapshot.meta,
             audio: Some(audio_path.clone()),
             remember_voices: false,
+            speaker_count: 0,
             snapshot: Some(library.postprocess_snapshot_path("id-1")),
         };
         process(&job, &diarization(), &decoded());

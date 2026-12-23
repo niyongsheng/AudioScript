@@ -519,6 +519,12 @@ export const ko: Partial<Messages> = {
   'history.postprocessing': '화자 분리 중…',
   'history.postprocessPending': '대기 중',
   'history.postprocessHint': '녹음 다시 처리: 문장 재분할, 화자 구분, 성문 일치',
+  'history.speakerCount': '화자 수',
+  'history.speakerCountAuto': '자동',
+  'history.speakerCountHint':
+    '자동은 유사도 임계값으로 군집화하므로 한 사람을 여러 명으로 나눌 수 있습니다. 인원을 알 수 있으면 지정하세요. 확실하지 않으면 넉넉하게 고르세요: 너무 많으면 중복 화자가 생기고, 너무 적으면 다른 사람이 합쳐집니다.',
+  'history.speakerCountDominant':
+    '한 화자가 발화 시간의 {percent}%를 차지합니다. 여러 사람처럼 들리면 화자 수를 늘린 뒤 음성 분리를 다시 실행하세요.',
   'history.speakerAuto': '성문 일치',
   'history.renameSpeaker': '“{label}” 이름 변경',
   'history.speakerNamePlaceholder': '화자 이름 입력',

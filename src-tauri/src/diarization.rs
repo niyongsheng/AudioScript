@@ -166,10 +166,20 @@ pub fn load_wav_pcm16(path: &Path) -> Result<Vec<f32>, String> {
 
 pub fn diarize_file(models: &DiarizationModels, wav: &Path) -> Result<Diarization, String> {
     let samples = load_wav_pcm16(wav)?;
-    diarize_samples(models, &samples)
+    diarize_samples(models, &samples, None)
 }
 
-pub fn diarize_samples(models: &DiarizationModels, samples: &[f32]) -> Result<Diarization, String> {
+fn cluster_count(num_speakers: Option<u32>) -> i32 {
+    num_speakers
+        .filter(|n| *n > 0)
+        .map_or(-1, |n| i32::try_from(n).unwrap_or(i32::MAX))
+}
+
+pub fn diarize_samples(
+    models: &DiarizationModels,
+    samples: &[f32],
+    num_speakers: Option<u32>,
+) -> Result<Diarization, String> {
     let config = OfflineSpeakerDiarizationConfig {
         segmentation: OfflineSpeakerSegmentationModelConfig {
             pyannote: OfflineSpeakerSegmentationPyannoteModelConfig {
@@ -187,7 +197,7 @@ pub fn diarize_samples(models: &DiarizationModels, samples: &[f32]) -> Result<Di
             provider: Some("cpu".into()),
         },
         clustering: FastClusteringConfig {
-            num_clusters: -1,
+            num_clusters: cluster_count(num_speakers),
             threshold: CLUSTERING_THRESHOLD,
             compute_confidence: false,
         },
@@ -458,6 +468,13 @@ pub fn assign_speakers_with_labels(
 mod tests {
     use super::*;
     use crate::transcript::{SegmentState, TranslationState};
+
+    #[test]
+    fn speaker_count_selects_num_clusters() {
+        assert_eq!(cluster_count(None), -1);
+        assert_eq!(cluster_count(Some(0)), -1);
+        assert_eq!(cluster_count(Some(3)), 3);
+    }
 
     fn seg(id: &str, start_ms: u64, end_ms: u64) -> TranscriptSegment {
         TranscriptSegment {

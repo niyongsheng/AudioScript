@@ -224,6 +224,7 @@ mod tests {
             analytics_enabled: false,
             mkl_enabled: false,
             debug_dump: true,
+            speaker_count: 3,
         };
 
         save_to(&path, &p).expect("写入应成功（含创建父目录）");

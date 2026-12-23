@@ -537,6 +537,12 @@ export const it: Partial<Messages> = {
   'history.postprocessPending': 'In attesa',
   'history.postprocessHint':
     'Rielabora la registrazione: risegmenta le frasi, separa i parlanti e abbina le impronte vocali',
+  'history.speakerCount': 'Parlanti',
+  'history.speakerCountAuto': 'Auto',
+  'history.speakerCountHint':
+    'Auto usa una soglia di somiglianza e può dividere una persona in più parlanti. Indica il numero se lo sai; in caso di dubbio scegli più alto: troppo alto di solito aggiunge duplicati, troppo basso unisce persone.',
+  'history.speakerCountDominant':
+    'Un parlante occupa il {percent}% del parlato. Se sono più persone, aumenta il numero di parlanti e avvia di nuovo la separazione delle voci.',
   'history.speakerAuto': 'corrispondenza vocale',
   'history.renameSpeaker': 'Rinomina “{label}”',
   'history.speakerNamePlaceholder': 'Nome del parlante',

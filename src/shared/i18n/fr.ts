@@ -545,6 +545,12 @@ export const fr: Partial<Messages> = {
   'history.postprocessPending': 'En attente',
   'history.postprocessHint':
     'Retraiter l’enregistrement : re-segmenter les phrases, distinguer les locuteurs et associer les empreintes vocales',
+  'history.speakerCount': 'Locuteurs',
+  'history.speakerCountAuto': 'Auto',
+  'history.speakerCountHint':
+    'Le mode Auto utilise un seuil de similarité et peut séparer une personne en plusieurs locuteurs. Indiquez le nombre si vous le connaissez ; en cas de doute, choisissez plus haut : trop haut ajoute généralement des doublons, trop bas fusionne des personnes.',
+  'history.speakerCountDominant':
+    'Un locuteur occupe {percent} % de la parole. S’il s’agit de plusieurs personnes, augmentez le nombre de locuteurs et relancez la séparation des voix.',
   'history.speakerAuto': 'empreinte reconnue',
   'history.renameSpeaker': 'Renommer « {label} »',
   'history.speakerNamePlaceholder': 'Nom du locuteur',
